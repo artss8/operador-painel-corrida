@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Configurar corrida</title>
+<link rel="icon" href="/static/am-leds.png">
+<link rel="stylesheet" href="/static/estilo.css">
+</head>
+<body>
+<header>
+  <div class="marca"><img src="/static/am-leds.png" alt="AM LEDS" onerror="this.remove()"><h1>Configurar corrida</h1></div>
+  <a class="link" href="/">Voltar ao operador</a>
+</header>
+<main class="config">
+<div class="coluna">
+  <section class="cartao" aria-labelledby="tCorrida">
+    <h2 id="tCorrida">Corrida</h2>
+    <label for="corrida">Corrida em uso</label>
+    <select id="corrida"></select>
+    <label for="nomeCorrida">Nome</label>
+    <div class="busca"><input type="text" id="nomeCorrida" autocomplete="off"><button id="salvarNome">Salvar</button></div>
+    <label for="link">Link do resultado</label>
+    <div class="busca"><input type="text" id="link" autocomplete="off" spellcheck="false" placeholder="https://"><button id="salvarLink">Salvar e testar</button></div>
+    <div id="statusCorrida" class="status" role="status" aria-live="polite" style="margin-top:12px"></div>
+    <details>
+      <summary>Criar outra corrida</summary>
+      <label for="novoNome">Nome da corrida nova</label>
+      <input type="text" id="novoNome" autocomplete="off">
+      <label class="marcar"><input type="checkbox" id="copiar"> Começar com a arte e os ajustes desta corrida</label>
+      <button id="criar" style="margin-top:12px">Criar e usar</button>
+    </details>
+  </section>
+
+  <section class="cartao" aria-labelledby="tArte">
+    <h2 id="tArte">Arte do painel</h2>
+    <p class="nota">Envie o PowerPoint (.pptx) ou uma imagem (.png, .jpg). No PowerPoint, o sistema procura as linhas de nome, tempo e colocação e tira esses textos do fundo. A arte nova entra no painel na hora.</p>
+    <div class="busca"><input type="file" id="arquivo" accept=".pptx,.png,.jpg,.jpeg,.webp" aria-label="Arquivo da arte"><button class="cheio" id="enviar">Enviar</button></div>
+    <div id="statusArte" class="status" role="status" aria-live="polite" style="margin-top:12px"></div>
+    <ul class="avisos" id="avisos"></ul>
+    <div id="pptx" hidden>
+      <label for="slide" id="rotuloSlide">Slide usado</label>
+      <select id="slide"></select>
+      <label>Textos que o PowerPoint tem</label>
+      <table class="linhas"><tbody id="linhas"></tbody></table>
+      <button id="aplicarLinhas" style="margin-top:10px">Aplicar e gerar o fundo de novo</button>
+    </div>
+  </section>
+
+  <section class="cartao" aria-labelledby="tCampos">
+    <h2 id="tCampos">Ajustar os textos</h2>
+    <div class="abas" role="group" aria-label="Qual texto ajustar">
+      <button data-campo="colocacao">Colocação</button><button data-campo="nome">Nome</button><button data-campo="tempo">Tempo</button>
+    </div>
+    <label class="marcar"><input type="checkbox" data-p="ativo"> Mostrar no painel</label>
+    <div id="props">
+      <div class="par">
+        <div><label for="pCor">Cor</label><input type="color" id="pCor" data-p="cor"></div>
+        <div><label for="pTamanho">Tamanho máximo</label><input type="range" id="pTamanho" data-p="tamanho" min="2" max="45" step="0.5"></div>
+        <div><label for="pAlinhar">Alinhamento</label><select id="pAlinhar" data-p="alinhar"><option value="esquerda">Esquerda</option><option value="centro">Centro</option><option value="direita">Direita</option></select></div>
+        <div><label for="pVertical">Posição na caixa</label><select id="pVertical" data-p="vertical"><option value="topo">Em cima</option><option value="meio">No meio</option><option value="base">Embaixo</option></select></div>
+        <div><label for="pFonte">Fonte</label><input type="text" id="pFonte" data-p="fonte" list="fontes" placeholder="Padrão" autocomplete="off"></div>
+        <div><label for="pPeso">Espessura</label><select id="pPeso" data-p="peso"><option value="400">Normal</option><option value="700">Negrito</option><option value="900">Extra</option></select></div>
+      </div>
+      <p class="nota" id="avisoFonte" hidden style="margin:8px 0 0;color:#ffd965"></p>
+      <label class="marcar"><input type="checkbox" data-p="maiusculas"> Tudo em maiúsculas</label>
+      <label class="marcar"><input type="checkbox" data-p="italico"> Itálico</label>
+      <div id="grupoLinhas"><label for="pLinhas">Nome comprido quebra em até</label><select id="pLinhas" data-p="linhas"><option value="1">1 linha</option><option value="2">2 linhas</option><option value="3">3 linhas</option></select></div>
+      <details>
+        <summary>Texto fixo antes e depois (ex.: "ATLETA: " ou " LUGAR")</summary>
+        <div class="par">
+          <div><label for="pPrefixo">Antes</label><input type="text" id="pPrefixo" data-p="prefixo" autocomplete="off"></div>
+          <div><label for="pSufixo">Depois</label><input type="text" id="pSufixo" data-p="sufixo" autocomplete="off"></div>
+          <div><label for="pCorExtra">Cor desse texto</label><input type="color" id="pCorExtra" data-p="corExtra"></div>
+          <div><label for="pEscala">Tamanho desse texto</label><input type="range" id="pEscala" data-p="escalaExtra" min="20" max="100" step="1"></div>
+        </div>
+      </details>
+    </div>
+    <div class="enviar"><button class="cheio" id="salvar">Salvar ajustes</button><button id="desfazer">Desfazer</button></div>
+    <div id="statusCampos" class="status" role="status" aria-live="polite" style="margin-top:12px"></div>
+  </section>
+</div>
+
+<section class="cartao fixo" aria-label="Prévia">
+  <div class="titulo"><span class="rotulo">Como fica no painel</span><span class="selo" id="selo"></span></div>
+  <div id="palco"><iframe class="tela" id="previa" src="/painel?previa=1" title="Prévia da arte" tabindex="-1"></iframe><div id="caixas"></div></div>
+  <p class="nota" style="margin:10px 0 0">Arraste cada caixa para o lugar do texto e puxe a bolinha do canto para mudar o tamanho. O texto diminui sozinho para caber na caixa. Com a caixa selecionada, as setas do teclado movem aos poucos.</p>
+  <div class="exemplos">
+    <div><label for="exColocacao">Colocação</label><input type="text" id="exColocacao" value="1º" autocomplete="off"></div>
+    <div><label for="exNome">Nome de exemplo</label><input type="text" id="exNome" value="Corredor Exemplo" autocomplete="off"></div>
+    <div><label for="exTempo">Tempo</label><input type="text" id="exTempo" value="25:00" autocomplete="off"></div>
+    <button id="exComprido">Nome comprido</button>
+  </div>
+</section>
+</main>
+<datalist id="fontes"><option value="Arial Black"><option value="Impact"><option value="Segoe UI"><option value="Montserrat"><option value="Anton"><option value="Bebas Neue"><option value="Oswald"><option value="Proxima Nova"></datalist>
+<script src="/static/configurar.js"></script>
+</body>
+</html>

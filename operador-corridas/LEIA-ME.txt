@@ -1,0 +1,108 @@
+OPERADOR DE CORRIDAS - AM LEDS
+
+Sistema padrão para o painel de LED das corridas: o operador digita o número de peito,
+o sistema busca nome e tempo no site do resultado e manda para o painel, em cima da arte.
+Serve para qualquer corrida: cada uma tem o seu link e a sua arte.
+
+
+COMO ABRIR
+1. Dois cliques em iniciar-operador.bat. Deixe a janela preta aberta durante a corrida.
+   (Ou, numa janela de comando nesta pasta: python app.py)
+2. Operador:              http://127.0.0.1:5000
+   Painel (tela do LED):  http://127.0.0.1:5000/painel
+Só pode ficar um operador aberto por vez. Se o antigo estiver aberto, feche a janela preta dele
+e aperte F5 em todas as abas do operador e do painel: aba velha continua com a arte velha.
+
+Primeira vez neste computador (ou em outro usuário do Windows), numa janela de comando nesta pasta:
+   pip install -r requirements.txt
+Se o site do resultado não for RaceTag nem ChipTiming, rode também:
+   python -m playwright install chromium
+
+
+ANTES DE CADA CORRIDA (botão "Configurar", no topo do operador)
+1. Corrida: escolha a corrida ou abra "Criar outra corrida". Marque "Começar com a arte e os
+   ajustes desta corrida" quando for a edição seguinte de uma corrida que já está aqui.
+2. Link do resultado: cole o endereço da página do resultado e clique em "Salvar e testar".
+   Ele testa na hora e diz quantos atletas achou. Sem link, dá para digitar nome e tempo na mão.
+3. Arte do painel: envie o PowerPoint (.pptx) ou uma imagem (.png, .jpg) e clique em "Enviar".
+4. Confira na prévia se nome, tempo e colocação estão no lugar. Arraste as caixas se precisar
+   e clique em "Salvar ajustes".
+   Corrida COM pódio: em "Ajustar os textos", aba Colocação, ligue "Mostrar no painel".
+   Corrida SEM pódio: deixe desligado, e os botões 1º a 4º somem do operador.
+5. Volte ao operador e clique em "Limpar painel", para a corrida não começar com o último
+   atleta do teste aparecendo.
+A troca de corrida, de arte e os ajustes salvos entram no painel na hora: faça antes do evento.
+Trocar de corrida tira o atleta que estava no painel.
+
+
+DURANTE A CORRIDA
+Digite o número de peito e aperte Enter, escolha a colocação (se a arte tiver), confira a prévia
+e clique em "Mandar para o painel" (ou Ctrl+Enter). Nada vai para o painel antes disso.
+- "Atualizar tempo no site" busca de novo quando o tempo ainda não tinha saído ou mudou.
+- Número que não está no site: digite nome e tempo na mão e mande.
+- O selo ao lado da prévia diz se o que está na tela já foi para o painel.
+- No topo aparecem a corrida em uso e de qual prova a busca está vindo: confira antes de começar.
+
+
+POWERPOINT: COMO MONTAR A ARTE PARA O SISTEMA ACHAR TUDO SOZINHO
+Deixe no slide uma caixa de texto com as linhas que mudam, do jeito que já é feito:
+      ATLETA:                 ou        NOME: Fulano de Tal        ou        {nome}
+      TEMPO:                            TEMPO: 00:00                         {tempo}
+      1º LUGAR                          COLOCAÇÃO: 1º                        {colocacao}
+O sistema lê a posição, a fonte, o tamanho, a cor e o alinhamento dessas linhas, tira essa caixa
+do fundo e passa a escrever o nome, o tempo e a colocação de verdade no mesmo lugar.
+O que vier antes dos dois-pontos ("ATLETA: ") continua aparecendo junto do nome.
+- Se ele errar ou não achar: em "Textos que o PowerPoint tem", diga o que é cada linha e clique
+  em "Aplicar e gerar o fundo de novo". Ou arraste as caixas na prévia.
+- Com mais de um slide, escolha qual usar em "Slide usado".
+- Precisa do PowerPoint instalado neste computador. Sem ele, exporte o slide como PNG
+  (Arquivo > Exportar > Alterar Tipo de Arquivo > PNG) sem os textos que mudam e envie a imagem.
+- A fonte da arte precisa estar instalada no Windows. Se não estiver, a tela de configurar
+  avisa e o painel usa a fonte padrão.
+- Texto fixo na mesma caixa das linhas que mudam sai do fundo junto com ela: deixe o texto
+  fixo em outra caixa.
+
+
+PAINEL DE LED 3x2 - QUAL BOTÃO USAR
+Olhe a arte NO PAINEL DE LED, não no monitor.
+   Arte certinha, sem faixas pretas: use "Abrir painel".
+   Arte achatada ou esticada: use "Abrir preenchendo a tela" (http://127.0.0.1:5000/painel?encher=1).
+   No monitor ela parece esticada; o que vale é o LED.
+   Arte na proporção certa, mas com faixas pretas dos lados: o ajuste é no processador de LED
+   (a área capturada), não aqui.
+Aperte F11 no navegador para o painel ficar em tela cheia.
+
+
+CONTADOR DE BUSCAS
+Fica no topo do operador. Soma 1 a cada busca de número de peito, inclusive repetida ou
+"Atualizar tempo no site". Cada corrida tem o seu; "Zerar" zera o da corrida em uso.
+
+
+ONDE FICA CADA COISA
+corridas\<nome-da-corrida>\      (o nome simplificado de quando ela foi criada; não muda se trocar o nome)
+   corrida.json           nome, link e posição dos textos
+   fundo.png (ou .jpg)    arte do painel            arte-original.pptx   PowerPoint enviado
+   cache_atletas.json     atletas já baixados       contador_buscas.json contador
+   dados_atleta.json      quem está no painel       backup_...           atletas do link anterior
+   corrida.anterior.json e fundo.anterior.*         arte e ajustes de antes do último envio de arte
+Para voltar a arte anterior: feche o operador, mova o corrida.json e o fundo.png (ou .jpg) para outra
+pasta e tire o ".anterior" do nome dos outros dois.
+Para levar uma corrida pronta para outro computador, copie a pasta dela para dentro de corridas\
+(nome da pasta só com letras minúsculas sem acento, números e hífen) e clique em "Limpar painel".
+corridas-prontas\ só é usada na primeira vez que o sistema abre.
+app.py (telas e regras), busca.py (busca nos sites), modelo_pptx.py (leitura do PowerPoint),
+paginas\ e static\ (as telas).
+
+
+ATUALIZAR O SISTEMA
+Feche o operador e copie os arquivos novos por cima. A pasta corridas\ e o corrida_atual.json são
+seus: não vêm na atualização e não são alterados. Depois aperte Ctrl+F5 nas abas abertas.
+
+
+SE ALGO DER ERRADO
+- "O operador não respondeu": a janela preta foi fechada ou travou. Feche-a se ainda estiver aberta
+  e abra o iniciar-operador.bat de novo. O último atleta continua no painel.
+- "Já existe um operador aberto": feche a outra janela preta e abra de novo.
+- Trocou o link e vieram atletas errados: confira no topo de qual prova a busca está vindo.
+  Ao trocar o link, os atletas baixados com o anterior saem de uso sozinhos (ficam num backup_...).
+- O painel não mudou depois de trocar a arte: aperte F5 na aba do painel.

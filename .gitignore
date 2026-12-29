@@ -1,0 +1,17 @@
+# Dados de cada corrida (atletas, contador, quem está no painel) ficam só no computador
+operador-corridas/corridas/
+operador-corridas/corridas.copiando/
+operador-corridas/corrida_atual.json
+backup_*/
+cache_atletas.json
+dados_atleta.json
+contador_buscas.json
+link_resultado.json
+
+# Versão anterior e material recebido do cliente
+operador-onofre/
+material-original/
+
+__pycache__/
+*.pyc
+*.tmp

@@ -1,0 +1,119 @@
+@font-face { font-family: "Barlow Semi Condensed"; src: url('/static/barlow-semi-condensed-900.ttf'); font-weight: 900; }
+/* Paleta AM LEDS: preto e branco, com o azul do logo só nos detalhes. */
+:root { color-scheme: dark; --preto: #0a0a0c; --cartao: #151518; --borda: #2c2c33; --campo: #5a5a64; --branco: #f4f4f6; --suave: #a6a6b0; --azul: #0ac9f3; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; font: 16px/1.4 "Segoe UI", system-ui, Arial, sans-serif; background: var(--preto); color: var(--branco); }
+header { background: #000; border-bottom: 2px solid var(--azul); padding: 6px 24px; display: flex; flex-wrap: wrap; gap: 6px 24px; align-items: center; }
+.marca { display: flex; align-items: center; gap: 12px; margin-right: auto; min-width: 0; }
+.marca img { width: 40px; height: 40px; border-radius: 50%; display: block; flex: none; }
+h1 { margin: 0; font-size: 19px; font-weight: 600; }
+h2 { margin: 0 0 12px; font-size: 17px; font-weight: 600; }
+.fonte { font-size: 14px; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.fonte::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: #4ade80; flex: none; }
+.fonte.sem::before { background: #ffcf33; }
+.contagem { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.contagem b { font: 900 24px/1 "Barlow Semi Condensed", Arial, sans-serif; color: var(--azul); }
+main { max-width: 1400px; margin: 0 auto; padding: 16px 24px; display: grid; grid-template-columns: minmax(340px, 1fr) minmax(0, 1.15fr); gap: 16px; align-items: start; }
+.cartao { background: var(--cartao); border: 1px solid var(--borda); border-radius: 10px; padding: 16px 18px; }
+label, legend, .rotulo { display: block; font-weight: 600; font-size: 14px; margin: 0 0 5px; padding: 0; }
+input[type=text], select { width: 100%; border: 1.5px solid var(--campo); border-radius: 7px; padding: 10px 12px; font: inherit; font-size: 19px; background: var(--preto); color: inherit; }
+input::placeholder { color: #7c7c86; }
+#codigo { font: 900 32px/1 "Barlow Semi Condensed", Arial, sans-serif; padding: 9px 14px; }
+:focus-visible { outline: 3px solid var(--azul); outline-offset: 2px; }
+button, a.btn { font: 600 15px/1.2 "Segoe UI", system-ui, Arial, sans-serif; border: 2px solid var(--branco); border-radius: 7px; padding: 9px 14px; background: transparent; color: var(--branco); cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; text-align: center; }
+button:hover, a.btn:hover { background: #2a2a31; }
+button:disabled { opacity: .55; cursor: wait; }
+.cheio { background: var(--branco); color: #000; }
+.cheio:hover { background: #cdcdd4; }
+.link { border: 0; padding: 4px 0; background: none; font: 600 14px/1.2 "Segoe UI", system-ui, Arial, sans-serif; color: var(--branco); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.link:hover { background: none; color: var(--azul); }
+.busca { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+.busca button { font-size: 18px; padding: 0 26px; }
+.linha { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 6px; }
+.status { margin: 8px 0 14px; padding: 9px 12px; border-radius: 7px; font-size: 15px; min-height: 40px; background: #212127; color: var(--suave); }
+.status:empty { display: none; }
+.status.bom, .selo.bom { background: #10301f; color: #8be8b1; }
+.status.atencao, .selo.atencao { background: #382d09; color: #ffd965; }
+.status.erro, .selo.erro { background: #401618; color: #ffa8a1; }
+fieldset { border: 0; margin: 0 0 14px; padding: 0; min-width: 0; }
+.lugares { display: grid; grid-template-columns: repeat(4, 1fr) 1.3fr; gap: 8px; }
+.lugares label { margin: 0; position: relative; cursor: pointer; }
+.lugares input { position: absolute; inset: 0; opacity: 0; margin: 0; width: 100%; height: 100%; cursor: pointer; }
+.lugares span { display: flex; align-items: center; justify-content: center; height: 50px; border: 2px solid var(--campo); border-radius: 7px; font: 900 25px/1 "Barlow Semi Condensed", Arial, sans-serif; color: var(--branco); }
+.lugares label:last-child span { font: 600 14px/1.1 "Segoe UI", system-ui, Arial, sans-serif; color: var(--suave); text-align: center; }
+.lugares input:hover + span { border-color: var(--branco); }
+.lugares input:checked + span, .lugares label:last-child input:checked + span { background: var(--branco); border-color: var(--branco); color: #000; }
+.lugares input:focus-visible + span { outline: 3px solid var(--azul); outline-offset: 2px; }
+.dados { display: grid; grid-template-columns: 1fr 140px; gap: 12px; margin-bottom: 16px; }
+.dados.semTempo { grid-template-columns: 1fr; }
+.enviar { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+#mandar { font-size: 20px; padding: 15px; background: var(--branco); border-color: var(--branco); color: #000; box-shadow: 0 4px 0 var(--azul); }
+#mandar:hover { background: #cdcdd4; border-color: #cdcdd4; }
+.perigo { border-color: #d9534a; color: #ffa29b; }
+.perigo:hover { background: #33181a; }
+details { margin-top: 18px; border-top: 1px solid var(--borda); padding-top: 10px; font-size: 14px; color: var(--suave); }
+summary { cursor: pointer; font-weight: 600; }
+pre { margin: 8px 0 0; white-space: pre-wrap; font: 13px/1.5 Consolas, monospace; color: var(--branco); }
+.titulo { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; min-height: 28px; }
+.titulo .rotulo { margin: 0; font-size: 16px; }
+.selo { font-size: 14px; font-weight: 600; padding: 3px 10px; border-radius: 6px; background: #212127; color: var(--suave); }
+.selo:empty { display: none; }
+.tela { display: block; width: 100%; aspect-ratio: 3 / 2; border: 0; border-radius: 6px; background: #000; pointer-events: none; }
+/* --proporcao (largura / altura da arte) vem do painel assim que a arte carrega. */
+#caixaPrevia { max-width: calc((100vh - 370px) * var(--proporcao, 1.5)); min-width: min(100%, 200px); margin: 0 auto; }
+.agora { display: grid; grid-template-columns: 210px 1fr; gap: 18px; margin-top: 14px; border-top: 1px solid var(--borda); padding-top: 14px; }
+.agora p, .nota { margin: 0 0 10px; font-size: 14px; color: var(--suave); }
+.agora .botoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.nota a { color: var(--branco); }
+dialog { border: 1px solid var(--borda); border-radius: 10px; padding: 22px 24px; width: min(620px, calc(100vw - 32px)); background: var(--cartao); color: var(--branco); }
+dialog::backdrop { background: rgba(0, 0, 0, .72); }
+dialog h2 { margin: 0 0 14px; font-size: 20px; }
+dialog p { margin: 10px 0 0; font-size: 14px; color: var(--suave); }
+dialog .erroLink { color: #ffa8a1; font-weight: 600; }
+dialog .erroLink:empty { display: none; }
+dialog .botoes { display: flex; gap: 10px; margin-top: 18px; }
+
+/* Tela de configurar */
+main.config { grid-template-columns: minmax(360px, 430px) minmax(0, 1fr); }
+.coluna { display: grid; gap: 16px; }
+.config label { margin-top: 12px; }
+.config h2 + label, .config h2 + .nota { margin-top: 0; }
+.config .busca button { font-size: 15px; padding: 0 16px; }
+.config input[type=text], .config select { font-size: 16px; padding: 8px 10px; }
+input[type=file] { width: 100%; font: inherit; font-size: 14px; padding: 7px; border: 1.5px dashed var(--campo); border-radius: 7px; }
+input[type=color] { width: 100%; height: 38px; padding: 2px; border: 1.5px solid var(--campo); border-radius: 7px; background: var(--preto); }
+input[type=range] { width: 100%; accent-color: var(--azul); }
+.marcar { display: flex; align-items: center; gap: 8px; font-weight: 400; cursor: pointer; }
+.marcar input { width: 18px; height: 18px; accent-color: var(--azul); flex: none; }
+.abas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 4px; }
+.abas button[aria-pressed=true] { background: var(--branco); color: #000; }
+.abas button.desligado { border-style: dashed; color: var(--suave); }
+.par { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.config .enviar { margin-top: 16px; }
+.config .status { margin-bottom: 0; }
+.fixo { position: sticky; top: 16px; }
+#palco { position: relative; max-width: calc((100vh - 250px) * var(--proporcao, 1.5)); margin: 0 auto; }
+#palco .tela { border-radius: 0; }
+#caixas { position: absolute; inset: 0; touch-action: none; }
+.caixa { position: absolute; border: 2px dashed rgba(255, 255, 255, .9); box-shadow: 0 0 0 1px rgba(0, 0, 0, .8); cursor: move; outline-offset: 0; }
+.caixa.sel { border: 2px solid var(--azul); }
+.caixa span { position: absolute; left: -2px; bottom: 100%; padding: 1px 7px; font: 600 12px/1.5 "Segoe UI", system-ui, Arial, sans-serif; background: #fff; color: #000; white-space: nowrap; }
+.caixa.baixo span { bottom: auto; top: 100%; }
+.caixa.sel span { background: var(--azul); }
+.caixa .alca { position: absolute; right: -8px; bottom: -8px; width: 16px; height: 16px; background: #fff; border: 2px solid #000; border-radius: 50%; cursor: nwse-resize; }
+.caixa.sel .alca { background: var(--azul); }
+.exemplos { display: grid; grid-template-columns: 90px 1fr 110px auto; gap: 8px; align-items: end; margin-top: 12px; }
+.exemplos label { margin-top: 0; }
+table.linhas { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 10px; }
+table.linhas td { padding: 5px 0; border-top: 1px solid var(--borda); vertical-align: middle; }
+table.linhas td:first-child { padding-right: 10px; overflow-wrap: anywhere; }
+table.linhas select { font-size: 14px; padding: 5px 8px; width: 140px; }
+ul.avisos { margin: 8px 0 0; padding-left: 18px; font-size: 14px; color: #ffd965; }
+ul.avisos:empty { display: none; }
+
+/* O operador fica em duas colunas mesmo com o navegador em meia tela, para a prévia não sair de vista. */
+@media (max-width: 1100px) { main { padding: 12px; gap: 12px; } .agora { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 960px) { main.config { grid-template-columns: minmax(0, 1fr); } #palco { max-width: none; } .fixo { position: static; } }
+@media (max-width: 600px) { main { grid-template-columns: minmax(0, 1fr); } #caixaPrevia { max-width: none; } }
+@media (max-width: 520px) { header { padding: 8px 14px; } .dados, .enviar, .agora { grid-template-columns: minmax(0, 1fr); } .lugares { gap: 6px; } .exemplos { grid-template-columns: 1fr 1fr; } }

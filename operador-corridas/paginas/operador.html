@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Operador de corridas</title>
+<link rel="icon" href="/static/am-leds.png">
+<link rel="stylesheet" href="/static/estilo.css">
+</head>
+<body>
+<header>
+  <div class="marca"><img src="/static/am-leds.png" alt="AM LEDS" onerror="this.remove()"><h1 id="nomeCorrida">Operador de corridas</h1></div>
+  <div class="contagem" title="Quantas vezes um número de peito foi buscado nesta corrida">Buscas: <b id="contador">0</b><button class="link" id="zerar">Zerar</button></div>
+  <div id="fonte" class="fonte sem">Carregando...</div>
+  <button class="link" id="trocarLink">Trocar link</button>
+  <a class="link" href="/configurar">Configurar</a>
+</header>
+<main>
+  <section class="cartao" aria-label="Atleta">
+    <label for="codigo">Número de peito</label>
+    <div class="busca">
+      <input type="text" id="codigo" autocomplete="off" inputmode="numeric" autofocus>
+      <button class="cheio" id="buscar">Buscar</button>
+    </div>
+    <div class="linha">
+      <button class="link" id="rebuscar" title="Ignora o que já foi baixado e busca de novo no site">Atualizar tempo no site</button>
+      <button class="link" id="abrirSite">Abrir site de resultado</button>
+    </div>
+    <div id="status" class="status" role="status" aria-live="polite">Digite o número e aperte Enter.</div>
+
+    <fieldset id="grupoColocacao">
+      <legend>Colocação no pódio</legend>
+      <div class="lugares">
+        <label><input type="radio" name="colocacao" value="1º"><span>1º</span></label>
+        <label><input type="radio" name="colocacao" value="2º"><span>2º</span></label>
+        <label><input type="radio" name="colocacao" value="3º"><span>3º</span></label>
+        <label><input type="radio" name="colocacao" value="4º"><span>4º</span></label>
+        <label><input type="radio" name="colocacao" value="" checked><span>Não mostrar</span></label>
+      </div>
+    </fieldset>
+
+    <div class="dados" id="dados">
+      <div><label for="nome">Nome</label><input type="text" id="nome" autocomplete="off"></div>
+      <div id="grupoTempo"><label for="tempo">Tempo</label><input type="text" id="tempo" autocomplete="off" inputmode="numeric" placeholder="20:02"></div>
+    </div>
+
+    <div class="enviar">
+      <button id="mandar" title="Atalho: Ctrl+Enter">Mandar para o painel</button>
+      <button id="limpar" class="perigo">Limpar painel</button>
+    </div>
+
+    <details>
+      <summary>O que veio do site</summary>
+      <pre id="trecho">Nada ainda.</pre>
+    </details>
+  </section>
+
+  <section class="cartao" aria-label="Painel">
+    <div class="titulo"><span class="rotulo">Prévia</span><span class="selo" id="selo"></span></div>
+    <p class="nota" id="semArte" hidden>Esta corrida ainda não tem arte. <a href="/configurar">Enviar a arte do painel</a></p>
+    <div id="caixaPrevia"><iframe class="tela" id="previa" src="/painel?previa=1" title="Prévia da arte" tabindex="-1"></iframe></div>
+    <div class="agora">
+      <iframe class="tela" id="vivo" src="/painel" title="O que está no painel agora" tabindex="-1"></iframe>
+      <div>
+        <div class="rotulo" style="font-size:16px">No painel agora</div>
+        <p id="agoraTexto"></p>
+        <div class="botoes">
+          <a class="btn cheio" href="/painel" target="_blank">Abrir painel</a>
+          <a class="btn" href="/painel?encher=1" target="_blank" title="Use se no painel de LED a arte sair achatada ou sobrarem faixas pretas">Abrir preenchendo a tela</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+<dialog id="janelaLink" aria-labelledby="tituloLink">
+  <form id="formLink" novalidate>
+    <h2 id="tituloLink">Link do resultado</h2>
+    <label for="novoLink">Cole o link da página de resultado da corrida</label>
+    <input type="text" id="novoLink" autocomplete="off" spellcheck="false" inputmode="url" placeholder="https://">
+    <p>RaceTag e ChipTiming são lidos direto. Ao trocar o link, os atletas já baixados com o link anterior saem de uso e ficam guardados numa pasta de backup.</p>
+    <p id="erroLink" class="erroLink" role="alert"></p>
+    <div class="botoes"><button type="submit" class="cheio" id="salvarLink">Salvar e testar</button><button type="button" id="cancelarLink">Cancelar</button></div>
+  </form>
+</dialog>
+<script src="/static/operador.js"></script>
+</body>
+</html>
