@@ -34,6 +34,16 @@
 
   <section class="cartao" aria-labelledby="tArte">
     <h2 id="tArte">Arte do painel</h2>
+    <label for="arte">Qual arte você quer ajustar</label>
+    <div class="busca"><select id="arte"></select><button id="apagarArte" class="perigo" hidden>Tirar</button></div>
+    <details id="outraArte" style="margin:10px 0 14px;border:0;padding:0">
+      <summary>Adicionar outra arte</summary>
+      <label for="nomeArte">Nome que aparece no menu do operador</label>
+      <input type="text" id="nomeArte" autocomplete="off" placeholder="Ex.: Pessoa à esquerda">
+      <label for="lugarArte">No automático, usar para quem ficou em</label>
+      <select id="lugarArte"><option value="">Nenhuma colocação</option><option>1º</option><option>2º</option><option>3º</option><option>4º</option></select>
+      <button id="criarArte" style="margin-top:12px">Adicionar</button>
+    </details>
     <p class="nota">Envie o PowerPoint (.pptx) ou uma imagem (.png, .jpg). No PowerPoint, o sistema procura as linhas de nome, tempo e colocação e tira esses textos do fundo. A arte nova entra no painel na hora.</p>
     <div class="busca"><input type="file" id="arquivo" accept=".pptx,.png,.jpg,.jpeg,.webp" aria-label="Arquivo da arte"><button class="cheio" id="enviar">Enviar</button></div>
     <div id="statusArte" class="status" role="status" aria-live="polite" style="margin-top:12px"></div>

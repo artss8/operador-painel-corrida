@@ -4,6 +4,9 @@ const NOMES = { colocacao: 'Colocação', nome: 'Nome', tempo: 'Tempo' }, ORDEM 
 const SEM_CONEXAO = 'O operador não respondeu. Veja se a janela preta do operador continua aberta.';
 const EXEMPLOS = ['Corredor Exemplo', 'Maximiliano Vasconcelos', 'Ana Luz'];
 let estado = null, campos = null, sel = 'nome', sujo = false;
+// Qual arte da corrida está sendo ajustada ("" = a genérica).
+let arteSel = '';
+const arte = () => (estado.corrida.artes || []).find(a => a.id === arteSel) || estado.corrida;
 
 async function pedir(url, corpo) {
   const op = corpo === undefined ? { headers: { 'X-Operador': '1' } } : { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Operador': '1' }, body: JSON.stringify(corpo) };
@@ -24,7 +27,7 @@ const lim = (v, a, b) => Math.min(b, Math.max(a, v));
 function exemplo() { return { colocacao: $('exColocacao').value, nome: $('exNome').value, tempo: $('exTempo').value }; }
 function enviarPrevia() {
   if (!estado) return;
-  $('previa').contentWindow.postMessage({ modelo: { ...estado.corrida, campos }, previa: exemplo() }, location.origin);
+  $('previa').contentWindow.postMessage({ modelo: { ...arte(), campos }, previa: exemplo() }, location.origin);
   $('selo').textContent = sujo ? 'Ajustes ainda não salvos' : '';
   $('selo').className = 'selo ' + (sujo ? 'atencao' : '');
 }
@@ -35,15 +38,19 @@ function mudou() { sujo = true; enviarPrevia(); }
 function aplicar(e, manter) {
   const antes = estado && estado.corrida, c = e.corrida, outra = !antes || antes.id !== c.id;
   estado = e;
-  if (outra) manter = false;
-  if (!manter || !campos) { campos = structuredClone(c.campos); sujo = false; }
+  if (outra) { manter = false; arteSel = ''; }
+  if (!(c.artes || []).some(a => a.id === arteSel)) { if (arteSel) manter = false; arteSel = ''; }
+  if (!manter || !campos) { campos = structuredClone(arte().campos); sujo = false; }
+  $('arte').replaceChildren(new Option('Genérica', ''), ...(c.artes || []).map(a => new Option(a.nome + (a.lugar ? ' (automática no ' + a.lugar + ')' : ''), a.id)));
+  $('arte').value = arteSel;
+  $('apagarArte').hidden = !arteSel;
   document.title = 'Configurar - ' + c.nome;
   $('corrida').replaceChildren(...e.corridas.map(x => new Option(x.nome, x.id, false, x.id === c.id)));
   // Nome e link digitados e ainda não salvos continuam na tela.
   if (outra || $('nomeCorrida').value === antes.nome) $('nomeCorrida').value = c.nome;
   if (outra || $('link').value === antes.link) $('link').value = c.link;
-  if (!manter && c.campos.nome.exemplo) $('exNome').value = c.campos.nome.exemplo;
-  if (!manter && c.campos.tempo.exemplo) $('exTempo').value = c.campos.tempo.exemplo;
+  if (!manter && campos.nome.exemplo) $('exNome').value = campos.nome.exemplo;
+  if (!manter && campos.tempo.exemplo) $('exTempo').value = campos.tempo.exemplo;
   mostrarPptx(); desenharCaixas(); mostrarCampo(); enviarPrevia();
 }
 
@@ -141,7 +148,7 @@ $('exComprido').onclick = () => { $('exNome').value = EXEMPLOS[(EXEMPLOS.indexOf
 
 $('salvar').onclick = async () => {
   try {
-    const d = await pedir('/campos', { campos, corrida: estado.corrida.id });
+    const d = await pedir('/campos', { campos, corrida: estado.corrida.id, arte: arteSel });
     if (!d.ok) return aviso('statusCampos', d.mensagem, 'erro');
     aplicar(d); aviso('statusCampos', d.mensagem, 'bom');
   } catch (e) { aviso('statusCampos', falha(e), 'erro'); }
@@ -153,7 +160,7 @@ $('desfazer').onclick = async () => {
 
 // ---------------- arte
 function mostrarPptx() {
-  const p = estado.corrida.pptx, tem = !!(p && estado.corrida.tem_pptx);
+  const p = arte().pptx, tem = !!(p && arte().tem_pptx);
   $('pptx').hidden = !tem;
   if (!tem) return;
   $('slide').replaceChildren(...Array.from({ length: p.slides }, (_, i) => new Option(`Slide ${i + 1} de ${p.slides}`, i + 1, false, i + 1 === p.slide)));
@@ -184,7 +191,7 @@ function ocupado(sim, texto) {
   if (sim) { aviso('statusArte', texto); $('avisos').replaceChildren(); }
 }
 async function enviarArte(url, opcoes, texto) {
-  const voltarSlide = () => { const p = estado.corrida.pptx; if (p) $('slide').value = p.slide; };
+  const voltarSlide = () => { const p = arte().pptx; if (p) $('slide').value = p.slide; };
   if (sujo && !confirm('Os ajustes dos textos ainda não foram salvos e vão ser trocados. Continuar?')) return voltarSlide();
   ocupado(true, texto);
   try { respostaArte(await (await fetch(url, opcoes)).json()); }
@@ -207,15 +214,42 @@ $('enviar').onclick = async () => {
   const corpo = new FormData();
   corpo.append('arquivo', f);
   corpo.append('corrida', estado.corrida.id);
+  corpo.append('arte', arteSel);
   enviarArte('/arte', { method: 'POST', headers: { 'X-Operador': '1' }, body: corpo }, /\.pptx$/i.test(f.name) ? LENDO : 'Enviando a imagem...');
 };
 function relerPptx(atribuicoes, slide) {
-  enviarArte('/arte/linhas', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Operador': '1' }, body: JSON.stringify({ slide, atribuicoes, corrida: estado.corrida.id }) }, LENDO);
+  enviarArte('/arte/linhas', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Operador': '1' }, body: JSON.stringify({ slide, atribuicoes, corrida: estado.corrida.id, arte: arteSel }) }, LENDO);
 }
-$('aplicarLinhas').onclick = () => relerPptx(Object.fromEntries([...document.querySelectorAll('#linhas select')].map(s => [s.dataset.indice, s.value])), estado.corrida.pptx.slide);
+$('aplicarLinhas').onclick = () => relerPptx(Object.fromEntries([...document.querySelectorAll('#linhas select')].map(s => [s.dataset.indice, s.value])), arte().pptx.slide);
 $('slide').onchange = () => {
-  if (!sujo && !confirm('Trocar de slide troca a posição e o estilo dos textos pelos do slide novo. O que foi ajustado na mão se perde. Continuar?')) { $('slide').value = estado.corrida.pptx.slide; return; }
+  if (!sujo && !confirm('Trocar de slide troca a posição e o estilo dos textos pelos do slide novo. O que foi ajustado na mão se perde. Continuar?')) { $('slide').value = arte().pptx.slide; return; }
   relerPptx({}, +$('slide').value);
+};
+
+// ---------------- várias artes na mesma corrida
+$('arte').onchange = () => {
+  const nova = $('arte').value;
+  $('arte').value = arteSel;
+  if (sujo && !confirm('Os ajustes dos textos ainda não foram salvos e vão se perder. Trocar de arte mesmo assim?')) return;
+  arteSel = nova; aplicar(estado);
+  $('avisos').replaceChildren(); aviso('statusArte', ''); aviso('statusCampos', '');
+};
+async function acaoArte(botao, url, corpo) {
+  botao.disabled = true;
+  try {
+    const d = await pedir(url, { ...corpo, corrida: estado.corrida.id });
+    if (!d.ok) { aviso('statusArte', d.mensagem, 'erro'); return false; }
+    arteSel = d.arte || ''; aplicar(d); aviso('statusArte', d.mensagem, 'bom');
+    return true;
+  } catch (e) { aviso('statusArte', falha(e), 'erro'); return false; }
+  finally { botao.disabled = false; }
+}
+$('criarArte').onclick = async () => {
+  if (sujo && !confirm('Os ajustes dos textos ainda não foram salvos e vão se perder. Adicionar a arte mesmo assim?')) return;
+  if (await acaoArte($('criarArte'), '/artes/nova', { nome: $('nomeArte').value, lugar: $('lugarArte').value })) { $('nomeArte').value = $('lugarArte').value = ''; $('outraArte').open = false; }
+};
+$('apagarArte').onclick = () => {
+  if (confirm('Tirar a arte "' + arte().nome + '" desta corrida? Se ela estiver no painel agora, volta a genérica.')) acaoArte($('apagarArte'), '/artes/apagar', { arte: arteSel });
 };
 
 // ---------------- corrida

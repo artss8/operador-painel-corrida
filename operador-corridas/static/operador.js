@@ -25,50 +25,86 @@ async function pedir(url, corpo, limite) {
 }
 const falha = e => (e && e.mensagem) || SEM_CONEXAO;
 function status(msg, tipo) { $('status').textContent = msg; $('status').className = 'status ' + (tipo || ''); }
-// A arte desta corrida tem esse campo? (nem toda arte tem colocação, por exemplo)
-function tem(k) { return !!(estado && estado.corrida.campos[k].ativo); }
 function lerLugar() { return lugares.find(r => r.checked).value; }
+// ---- artes da corrida: "" é a genérica; "auto" acompanha a colocação escolhida.
+const artes = () => (estado && estado.corrida.artes) || [];
+const arteDe = id => artes().find(a => a.id === id) || (estado && estado.corrida);
+function arteEscolhida() {
+  const v = $('arte').value;
+  if (v !== 'auto') return artes().some(a => a.id === v) ? v : '';
+  const lugar = lerLugar(), a = lugar && artes().find(x => x.lugar === lugar);
+  return a ? a.id : '';
+}
+function nomeArte(id) { const a = artes().find(x => x.id === id); return a ? a.nome : 'Genérica'; }
+// A arte escolhida tem esse campo? (nem toda arte tem colocação, por exemplo)
+function tem(k, arte = arteEscolhida()) { return !!(estado && arteDe(arte).campos[k].ativo); }
+// No automático, os botões de colocação ficam enquanto alguma arte tiver colocação: são eles que escolhem a arte.
+function mostraCampo(k) { return $('arte').value === 'auto' && k === 'colocacao' ? !!estado && [estado.corrida, ...artes()].some(a => a.campos[k].ativo) : tem(k); }
 function porLugar(v) { (lugares.find(r => r.value === v) || lugares[4]).checked = true; }
 // Painéis antigos guardavam "NOME:" e "TEMPO:" quando estavam limpos.
 function arrumar(d) {
-  const t = v => String(v || '').trim();
-  return { colocacao: tem('colocacao') ? t(d.colocacao) : '', nome: t(d.nome) === 'NOME:' ? '' : t(d.nome), tempo: !tem('tempo') || t(d.tempo) === 'TEMPO:' ? '' : t(d.tempo) };
+  const t = v => String(v || '').trim(), arte = artes().some(a => a.id === d.arte) ? d.arte : '';
+  return { arte, colocacao: tem('colocacao', arte) ? t(d.colocacao) : '', nome: t(d.nome) === 'NOME:' ? '' : t(d.nome), tempo: !tem('tempo', arte) || t(d.tempo) === 'TEMPO:' ? '' : t(d.tempo) };
 }
-function rascunho() { return arrumar({ colocacao: lerLugar(), nome: $('nome').value, tempo: $('tempo').value }); }
+function rascunho() { return arrumar({ arte: arteEscolhida(), colocacao: lerLugar(), nome: $('nome').value, tempo: $('tempo').value }); }
 function vazio(d) { return !d.colocacao && !d.nome && !d.tempo; }
 function liberarBusca() { pedido++; $('buscar').disabled = $('rebuscar').disabled = false; }
 
 function atualizarTela() {
   if (!estado) return;
+  acertarArte();
   const r = rascunho(), s = $('selo');
   $('previa').contentWindow.postMessage({ previa: r }, location.origin);
   if (caiu) { s.textContent = 'Sem conexão com o operador'; s.className = 'selo erro'; return; }
   if (!noPainel) return;
-  $('agoraTexto').textContent = vazio(noPainel) ? 'Só a arte, sem atleta.' : [noPainel.colocacao, tem('nome') ? noPainel.nome || 'sem nome' : 'nome desligado na arte', tem('tempo') ? noPainel.tempo || 'sem tempo' : ''].filter(Boolean).join(' · ');
-  if (vazio(r) && vazio(noPainel)) { s.textContent = 'Painel sem atleta'; s.className = 'selo'; return; }
+  const na = noPainel.arte;
+  $('agoraTexto').textContent = (vazio(noPainel) ? 'Só a arte, sem atleta.' : [noPainel.colocacao, tem('nome', na) ? noPainel.nome || 'sem nome' : 'nome desligado na arte', tem('tempo', na) ? noPainel.tempo || 'sem tempo' : ''].filter(Boolean).join(' · ')) + (artes().length ? ' · Arte: ' + nomeArte(na) : '');
+  if (vazio(r) && vazio(noPainel) && r.arte === noPainel.arte) { s.textContent = 'Painel sem atleta'; s.className = 'selo'; return; }
   const igual = JSON.stringify(r) === JSON.stringify(noPainel);
   s.textContent = igual ? 'Já está no painel' : 'Ainda não foi para o painel';
   s.className = 'selo ' + (igual ? 'bom' : 'atencao');
 }
 
+// Deixa a prévia e os campos da tela de acordo com a arte escolhida.
+let naTela = null, artePrevia = null;
+function acertarArte() {
+  const agora = { tempo: mostraCampo('tempo'), colocacao: mostraCampo('colocacao') };
+  // Campo ligado ou desligado (na configuração ou pela troca de arte): o valor que estava nele era de outro atleta.
+  if (naTela && naTela.tempo !== agora.tempo) { $('tempo').value = ''; tempoDoSite = tempoNaMao = false; }
+  if (naTela && naTela.colocacao !== agora.colocacao) porLugar('');
+  naTela = agora;
+  $('grupoColocacao').hidden = !agora.colocacao;
+  $('grupoTempo').hidden = !agora.tempo;
+  $('dados').classList.toggle('semTempo', !agora.tempo);
+  const id = arteEscolhida();
+  $('semArte').hidden = !!arteDe(id).fundo;
+  if (artePrevia !== id) { artePrevia = id; enviarArtePrevia(); }
+}
+function enviarArtePrevia() { if (estado) $('previa').contentWindow.postMessage({ modelo: arteDe(arteEscolhida()) }, location.origin); }
+
+// Menu de artes. A escolha fica guardada neste navegador, separada por corrida.
+function montarMenuArtes() {
+  const c = estado.corrida, extras = artes();
+  let v = ''; try { v = localStorage.getItem('arte-' + c.id) || ''; } catch (e) {}
+  const op = [new Option('Genérica', ''), ...extras.map(a => new Option(a.nome, a.id))];
+  if (extras.some(a => a.lugar)) op.push(new Option('Automática: muda com a colocação', 'auto'));
+  $('arte').replaceChildren(...op);
+  $('arte').value = op.some(x => x.value === v) ? v : '';
+  $('grupoArte').hidden = !extras.length;
+}
+
 function aplicarEstado(e) {
-  const antes = estado && estado.corrida.id === e.corrida.id ? estado.corrida.campos : null;
+  if (!estado || estado.corrida.id !== e.corrida.id) naTela = null;
   estado = e;
   const c = e.corrida;
-  // Campo ligado ou desligado na configuração: o valor que estava nele era de outro atleta.
-  if (antes && antes.tempo.ativo !== c.campos.tempo.ativo) { $('tempo').value = ''; tempoDoSite = false; }
-  if (antes && antes.colocacao.ativo !== c.campos.colocacao.ativo) porLugar('');
+  montarMenuArtes();
   document.title = 'Operador - ' + c.nome;
   $('nomeCorrida').textContent = c.nome;
   $('fonte').textContent = c.fonte ? 'Buscando em: ' + c.fonte : 'Sem link de resultado: digite nome e tempo na mão';
   $('fonte').className = c.fonte ? 'fonte' : 'fonte sem';
   $('trocarLink').textContent = c.link ? 'Trocar link' : 'Colocar link';
-  $('grupoColocacao').hidden = !tem('colocacao');
-  $('grupoTempo').hidden = !tem('tempo');
-  $('dados').classList.toggle('semTempo', !tem('tempo'));
-  $('semArte').hidden = !!c.fundo;
   if (typeof e.total_buscas === 'number') $('contador').textContent = e.total_buscas;
-  $('previa').contentWindow.postMessage({ modelo: c }, location.origin);
+  artePrevia = null; acertarArte();
 }
 
 function limparFormulario() {
@@ -119,7 +155,9 @@ async function buscar(forcar) {
 
 async function mandar() {
   const r = rascunho();
-  if (!r.nome && !r.tempo) { status(tem('tempo') ? 'Preencha o nome e o tempo antes de mandar.' : 'Preencha o nome antes de mandar.', 'atencao'); return; }
+  // Sem atleta nenhum, nem na tela nem no painel: dá para trocar só a arte.
+  const soArte = vazio(r) && noPainel && vazio(noPainel) && r.arte !== noPainel.arte;
+  if (!r.nome && !r.tempo && !soArte) { status(tem('tempo') ? 'Preencha o nome e o tempo antes de mandar.' : 'Preencha o nome antes de mandar.', 'atencao'); return; }
   // O nome e o tempo na tela ainda podem ser do atleta anterior.
   if ($('buscar').disabled) { status('Espere a busca terminar antes de mandar.', 'atencao'); return; }
   const codigo = $('codigo').value.trim();
@@ -137,6 +175,7 @@ async function mandar() {
     ultimoCodigo = codigo; soltarMao(); lugarMexido = false;
     const falta = [!r.nome && 'nome', tem('tempo') && !r.tempo && 'tempo', tem('colocacao') && !r.colocacao && 'colocação'].filter(Boolean);
     if (d.aviso) status(d.aviso, 'atencao');
+    else if (soArte) status('Arte trocada no painel, sem atleta.', 'bom');
     else if (r.nome && !tem('nome')) status('Foi para o painel SEM O NOME: nesta arte o Nome está desligado. Ligue em Configurar, aba Nome, "Mostrar no painel".', 'erro');
     else status(falta.length ? 'Foi para o painel sem ' + falta.join(' e sem ') + '.' : 'Foi para o painel.', falta.length ? 'atencao' : 'bom');
     // Pronto para digitar o próximo número por cima.
@@ -151,7 +190,7 @@ async function mandar() {
 
 async function limpar() {
   try {
-    noPainel = arrumar((await pedir('/atualizar', { codigo: '', colocacao: '', nome: '', tempo: '' })).dados);
+    noPainel = arrumar((await pedir('/atualizar', { codigo: '', colocacao: '', nome: '', tempo: '', arte: $('arte').value === 'auto' ? '' : arteEscolhida() })).dados);
     limparFormulario();
     status('Painel limpo.', 'bom');
     $('codigo').focus();
@@ -219,6 +258,10 @@ $('codigo').addEventListener('input', () => {
 });
 $('nome').addEventListener('input', () => { nomeNaMao = true; atualizarTela(); });
 $('tempo').addEventListener('input', e => { tempoNaMao = true; tempoDoSite = false; mascaraTempo(e); atualizarTela(); });
+$('arte').onchange = () => {
+  try { localStorage.setItem('arte-' + estado.corrida.id, $('arte').value); } catch (e) {}
+  atualizarTela();
+};
 lugares.forEach(r => r.addEventListener('change', () => { lugarMexido = true; atualizarTela(); }));
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.ctrlKey && !$('janelaLink').open) { e.preventDefault(); mandar(); } });
 // As telas do painel avisam quando carregaram a arte e qual a proporção dela.
@@ -226,6 +269,7 @@ addEventListener('message', e => {
   if (e.origin !== location.origin || !e.data || !e.data.proporcao) return;
   $('previa').style.aspectRatio = $('vivo').style.aspectRatio = e.data.proporcao;
   document.documentElement.style.setProperty('--proporcao', e.data.proporcao);
+  if (e.source === $('previa').contentWindow) enviarArtePrevia(); // a prévia pode ter aberto com a genérica
   atualizarTela();
 });
 
@@ -242,6 +286,7 @@ async function acompanhar() {
     }
     noPainel = arrumar(d); caiu = false;
     // Ao abrir ou dar F5, começa com quem já está no painel.
+    if (primeira && noPainel.arte && $('arte').value !== 'auto') $('arte').value = noPainel.arte;
     if (primeira && !vazio(noPainel) && !$('codigo').value && !$('nome').value && !$('tempo').value) {
       $('codigo').value = ultimoCodigo = d.codigo || '';
       $('nome').value = noPainel.nome; $('tempo').value = noPainel.tempo; porLugar(noPainel.colocacao);

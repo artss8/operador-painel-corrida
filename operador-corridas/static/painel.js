@@ -7,6 +7,8 @@ const palco = document.getElementById('palco'), fundo = document.getElementById(
 const parametros = new URLSearchParams(location.search), previa = parametros.get('previa') === '1';
 const lapis = document.createElement('canvas').getContext('2d');
 const fontesProntas = new Set();
+// corrida: a corrida em uso inteira; modelo: a arte dela que está aparecendo (fundo e campos).
+let corrida = null, arteAtual = null, guardadas = [];
 let W = H * 16 / 9, modelo = null, fundoAtual = null, buscando = false;
 let dados = { colocacao: '', nome: '', tempo: '' };
 
@@ -119,8 +121,23 @@ async function definirModelo(m) {
 async function buscarModelo() {
   if (buscando) return;
   buscando = true;
-  try { await definirModelo((await (await fetch('/estado.json?c=' + Date.now())).json()).corrida); } catch (e) {}
+  try {
+    const c = (await (await fetch('/estado.json?c=' + Date.now())).json()).corrida;
+    if (c && c.campos) {
+      corrida = c; arteAtual = null;
+      // Deixa as outras artes já carregadas, para a troca ser na hora.
+      guardadas = [c, ...(c.artes || [])].filter(a => a.fundo).map(a => { const i = new Image(); i.src = a.fundo; return i; });
+      if (previa) await definirModelo(c);
+    }
+  } catch (e) {}
   buscando = false;
+}
+
+// Arte escolhida pelo operador; se ela não existir mais, vale a genérica.
+async function usarArte(id) {
+  if (!corrida || arteAtual === (id || '')) return;
+  arteAtual = id || '';
+  await definirModelo((corrida.artes || []).find(a => a.id === arteAtual) || corrida);
 }
 
 function limpo(v, vazio) { v = String(v || '').trim(); return v === vazio ? '' : v; }
@@ -135,7 +152,8 @@ async function ciclo() {
     if (!resp.ok) throw new Error('Erro ' + resp.status); // erro do servidor: fica o que já estava no painel
     const d = await resp.json();
     // A arte ou os campos mudaram (ou trocaram de corrida): recarrega antes de mostrar.
-    if (!modelo || d.versao !== modelo.versao || d.corrida !== modelo.id) await buscarModelo();
+    if (!corrida || d.versao !== corrida.versao || d.corrida !== corrida.id) await buscarModelo();
+    await usarArte(d.arte);
     mostrar(d);
   } catch (e) {}
   setTimeout(ciclo, 500);

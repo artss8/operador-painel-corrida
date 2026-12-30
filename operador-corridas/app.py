@@ -2,7 +2,8 @@
 
 Cada corrida fica em corridas/<id>/ com:
   corrida.json          nome, link do resultado e onde ficam nome, tempo e colocação na arte
-  fundo.png (ou .jpg)   a arte do painel, sem os textos que mudam
+  fundo.png (ou .jpg)   a arte genérica do painel, sem os textos que mudam
+  arte-<id>.png         as outras artes da corrida (por exemplo, com a pessoa à esquerda)
   cache_atletas.json    atletas já baixados do site        contador_buscas.json   contador
   dados_atleta.json     quem está no painel agora
 A busca nos sites de resultado está em busca.py e a leitura de PowerPoint em modelo_pptx.py.
@@ -45,7 +46,10 @@ CAMPOS = ("colocacao", "nome", "tempo")
 # Extensão aceita -> como o arquivo começa (para não aceitar outra coisa renomeada).
 IMAGENS = {".png": b"\x89PNG\r\n\x1a\n", ".jpg": b"\xff\xd8\xff", ".jpeg": b"\xff\xd8\xff", ".webp": b"RIFF"}
 ID_RE = re.compile(r"[a-z0-9][a-z0-9-]{0,70}")
-FUNDO_RE = re.compile(r"fundo\.(png|jpg|webp)")
+FUNDO_RE = re.compile(r"(fundo|arte-[a-z0-9-]{1,40})\.(png|jpg|webp)")
+ARTE_RE = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
+LUGARES = ("1º", "2º", "3º", "4º")
+MAX_ARTES = 12
 
 app = Flask(__name__, static_folder="static")
 app.config["MAX_CONTENT_LENGTH"] = 400 * 1024 * 1024
@@ -61,7 +65,8 @@ trava = threading.RLock()
 ID_ATUAL = ""
 VERSAO = 1  # sobe a cada mudança na arte ou nos campos; o painel recarrega quando ela muda
 DADOS: Dict[str, str] = {}
-DADOS_VAZIOS = {"codigo": "", "colocacao": "", "nome": "", "tempo": ""}
+# "arte" é a arte que está no painel ("" = a genérica).
+DADOS_VAZIOS = {"codigo": "", "colocacao": "", "nome": "", "tempo": "", "arte": ""}
 
 
 # ---------------------------------------------------------------- arquivos
@@ -160,6 +165,28 @@ def pasta(id_: str) -> Path:
     return CORRIDAS_DIR / id_
 
 
+def _arte_limpa(p: Path, bruto: Dict[str, Any], base: str) -> Dict[str, Any]:
+    """Fundo, posição dos textos e dados do PowerPoint de uma arte. base = nome do arquivo sem a extensão."""
+    campos = bruto.get("campos") if isinstance(bruto.get("campos"), dict) else {}
+    fundo = os.path.basename(str(bruto.get("fundo") or ""))
+    return {"fundo": fundo if FUNDO_RE.fullmatch(fundo) and Path(fundo).stem == base and (p / fundo).is_file() else "",
+            "campos": {k: limpar_campo(k, campos.get(k)) for k in CAMPOS},
+            "pptx": bruto.get("pptx") if isinstance(bruto.get("pptx"), dict) else None}
+
+
+def achar_arte(c: Dict[str, Any], arte: str) -> Optional[Dict[str, Any]]:
+    """A própria corrida guarda a arte genérica (""); as outras ficam em c["artes"]."""
+    return c if not arte else next((a for a in c["artes"] if a["id"] == arte), None)
+
+
+def base_arte(arte: str) -> str:
+    return "arte-" + arte if arte else "fundo"
+
+
+def original_pptx(p: Path, arte: str) -> Path:
+    return p / (f"arte-{arte}.original.pptx" if arte else "arte-original.pptx")
+
+
 def ler_corrida(id_: str) -> Dict[str, Any]:
     p = pasta(id_)
     arquivo = p / "corrida.json"
@@ -181,17 +208,20 @@ def ler_corrida(id_: str) -> Dict[str, Any]:
             except OSError:
                 pass
         bruto = {}
-    campos = bruto.get("campos") if isinstance(bruto.get("campos"), dict) else {}
-    fundo = os.path.basename(str(bruto.get("fundo") or ""))
-    pptx = bruto.get("pptx") if isinstance(bruto.get("pptx"), dict) else None
+    artes, vistos = [], set()
+    for a in bruto.get("artes") if isinstance(bruto.get("artes"), list) else []:
+        if not isinstance(a, dict) or not ARTE_RE.fullmatch(str(a.get("id") or "")) or a["id"] in vistos:
+            continue
+        vistos.add(a["id"])
+        artes.append({"id": a["id"], "nome": str(a.get("nome") or a["id"])[:60],
+                      "lugar": a.get("lugar") if a.get("lugar") in LUGARES else "", **_arte_limpa(p, a, "arte-" + a["id"])})
     return {
         "id": id_,
         "nome": str(bruto.get("nome") or id_)[:80],
         "link": str(bruto.get("link") or "").strip(),
-        "fundo": fundo if FUNDO_RE.fullmatch(fundo) and (p / fundo).is_file() else "",
         "versao": int(_num(bruto.get("versao"), 1, 1, 10 ** 9)),
-        "campos": {k: limpar_campo(k, campos.get(k)) for k in CAMPOS},
-        "pptx": pptx,
+        **_arte_limpa(p, bruto, "fundo"),
+        "artes": artes,
         "preso": preso,
     }
 
@@ -202,7 +232,7 @@ def salvar_corrida(c: Dict[str, Any]) -> None:
     if c.get("preso"):
         raise PermissionError("não consegui ler o corrida.json desta corrida agora (outro programa está usando); nada foi alterado, tente de novo")
     c["versao"] = int(c.get("versao") or 1) + 1
-    gravar_json(pasta(c["id"]) / "corrida.json", {k: c[k] for k in ("nome", "link", "fundo", "versao", "campos", "pptx")})
+    gravar_json(pasta(c["id"]) / "corrida.json", {k: c[k] for k in ("nome", "link", "fundo", "versao", "campos", "pptx", "artes")})
     if c["id"] == ID_ATUAL:
         VERSAO = c["versao"]
 
@@ -257,7 +287,7 @@ def nova_corrida(nome: str, copiar_de: str = "") -> str:
         id_, n = f"{base}-{n}", n + 1
     p = pasta(id_)
     p.mkdir(parents=True)
-    c = {"id": id_, "nome": nome, "link": "", "fundo": "", "versao": 0, "pptx": None,
+    c = {"id": id_, "nome": nome, "link": "", "fundo": "", "versao": 0, "pptx": None, "artes": [],
          "campos": {k: campo_padrao(k) for k in CAMPOS}}
     if copiar_de:
         origem = ler_corrida(copiar_de)
@@ -265,6 +295,10 @@ def nova_corrida(nome: str, copiar_de: str = "") -> str:
         if origem["fundo"]:
             shutil.copy2(pasta(copiar_de) / origem["fundo"], p / origem["fundo"])
             c["fundo"] = origem["fundo"]
+        for a in origem["artes"]:
+            if a["fundo"]:
+                shutil.copy2(pasta(copiar_de) / a["fundo"], p / a["fundo"])
+            c["artes"].append({**a, "pptx": None})
     salvar_corrida(c)
     return id_
 
@@ -349,7 +383,10 @@ def estado() -> Dict[str, Any]:
         c = ler_corrida(ID_ATUAL)
         c["fonte"] = descrever_fonte()
         c["fundo"] = f"/corridas/{c['id']}/fundo?v={c['versao']}" if c["fundo"] else ""
-        c["tem_pptx"] = (pasta(c["id"]) / "arte-original.pptx").is_file()
+        c["tem_pptx"] = original_pptx(pasta(c["id"]), "").is_file()
+        for a in c["artes"]:
+            a["fundo"] = f"/corridas/{c['id']}/fundo?arte={a['id']}&v={c['versao']}" if a["fundo"] else ""
+            a["tem_pptx"] = original_pptx(pasta(c["id"]), a["id"]).is_file()
         return {"corrida": c, "corridas": listar_corridas(), "total_buscas": ler_contador_buscas(),
                 "le_pptx": modelo_pptx is not None, "ignoradas": pastas_ignoradas()}
 
@@ -422,9 +459,10 @@ def fundo(id_):
         c = ler_corrida(id_)
     except ValueError:
         return erro("Corrida inválida.", 404)
-    if not c["fundo"]:
+    a = achar_arte(c, request.args.get("arte", ""))
+    if not a or not a["fundo"]:
         return erro("Esta corrida ainda não tem arte.", 404)
-    return send_from_directory(pasta(id_), c["fundo"])
+    return send_from_directory(pasta(id_), a["fundo"])
 
 
 # ---------------------------------------------------------------- painel e contador
@@ -443,6 +481,8 @@ def atualizar():
     with trava:
         for k in DADOS_VAZIOS:
             DADOS[k] = str(corpo.get(k) or "").strip()[:120]
+        if DADOS["arte"] and not achar_arte(ler_corrida(ID_ATUAL), DADOS["arte"]):
+            DADOS["arte"] = ""  # arte apagada em outra aba: vai com a genérica
         aviso = ""
         try:
             gravar_json(arq("dados_atleta.json"), DADOS)
@@ -684,16 +724,19 @@ def rota_nome_corrida():
 
 # ---------------------------------------------------------------- arte do painel
 
-def _guardar_anterior(p: Path, c: Dict[str, Any]) -> None:
+SEM_ARTE = "Essa arte não existe mais nesta corrida. Atualize esta tela (F5)."
+
+
+def _guardar_anterior(p: Path, c: Dict[str, Any], base: str = "fundo") -> None:
     """Antes de trocar a arte, deixa a anterior guardada na pasta da corrida."""
     if (p / "corrida.json").is_file():
         shutil.copy2(p / "corrida.json", p / "corrida.anterior.json")
     if c["fundo"]:
         ext = Path(c["fundo"]).suffix
-        copia = p / f"fundo.copiando{ext}"
+        copia = p / f"{base}.copiando{ext}"
         shutil.copy2(p / c["fundo"], copia)  # copia: a arte em uso só sai quando a nova já entrou
-        _trocar(copia, p / f"fundo.anterior{ext}")
-        for velho in p.glob("fundo.anterior.*"):
+        _trocar(copia, p / f"{base}.anterior{ext}")
+        for velho in p.glob(f"{base}.anterior.*"):
             if velho.suffix != ext:
                 try:
                     velho.unlink()
@@ -729,7 +772,7 @@ def _resumo(achados: List[str]) -> str:
     return texto
 
 
-def importar_pptx(id_: str, caminho: Path, slide: int, atribuicoes: Optional[Dict[str, str]], manter: bool = False, guardar: bool = True):
+def importar_pptx(id_: str, caminho: Path, slide: int, atribuicoes: Optional[Dict[str, str]], manter: bool = False, guardar: bool = True, arte: str = ""):
     """Lê o PowerPoint, gera o fundo sem os textos que mudam e guarda onde cada um fica."""
     p = pasta(id_)
     if modelo_pptx is None:
@@ -750,20 +793,23 @@ def importar_pptx(id_: str, caminho: Path, slide: int, atribuicoes: Optional[Dic
         c = ler_corrida(id_)
         if c.get("preso"):
             return erro(PRESO)
+        a = achar_arte(c, arte)
+        if a is None:
+            return erro(SEM_ARTE)
         try:
             salvar_corrida(c)  # se o corrida.json não grava, para aqui: a arte ainda não mudou
-            original = p / "arte-original.pptx"
+            original = original_pptx(p, arte)
             if caminho != original:
                 _trocar(caminho, original)  # primeiro o que mais falha (arquivo aberto no PowerPoint); a arte ainda não mudou
             if guardar:  # "Aplicar" e troca de slide não passam por cima do backup de antes do PowerPoint
-                _guardar_anterior(p, c)
-            _trocar(saida / r["fundo"], p / f"fundo{ext}")
+                _guardar_anterior(p, a, base_arte(arte))
+            _trocar(saida / r["fundo"], p / f"{base_arte(arte)}{ext}")
         except OSError as e:
             return erro(f"Não consegui salvar a arte nesta pasta (a arte de antes continua valendo): {e}")
         achados = {k: v for k, v in (r.get("campos") or {}).items() if k in CAMPOS and isinstance(v, dict)}
         linhas = [{"indice": l.get("indice"), "texto": str(l.get("texto") or "")[:120], "campo": l.get("campo")}
                   for l in (r.get("linhas") or []) if isinstance(l, dict)][:60]
-        velho = c["pptx"] if isinstance(c["pptx"], dict) else {}
+        velho = a["pptx"] if isinstance(a["pptx"], dict) else {}
         mesmo = manter and velho.get("slide") == int(r.get("slide") or slide)
         antes = {l.get("campo"): l.get("indice") for l in (velho.get("linhas") or []) if isinstance(l, dict) and l.get("campo") in CAMPOS} if mesmo else {}
         agora = {l["campo"]: l["indice"] for l in linhas if l["campo"] in CAMPOS}
@@ -775,11 +821,11 @@ def importar_pptx(id_: str, caminho: Path, slide: int, atribuicoes: Optional[Dic
                     continue  # nunca veio do PowerPoint: fica como o operador deixou
                 if k in achados:
                     # O que veio do PowerPoint manda; o resto fica no padrão simples (sem "LUGAR" etc.).
-                    c["campos"][k] = limpar_campo(k, {"sufixo": "", "escalaExtra": 1, "linhas": 1, **achados[k], "ativo": True})
+                    a["campos"][k] = limpar_campo(k, {"sufixo": "", "escalaExtra": 1, "linhas": 1, **achados[k], "ativo": True})
                 elif k != "nome":  # o nome nunca sai do painel sozinho
-                    c["campos"][k]["ativo"] = False
-        c["fundo"] = f"fundo{ext}"
-        c["pptx"] = {"slides": int(r.get("slides") or 1), "slide": int(r.get("slide") or slide), "linhas": linhas}
+                    a["campos"][k]["ativo"] = False
+        a["fundo"] = f"{base_arte(arte)}{ext}"
+        a["pptx"] = {"slides": int(r.get("slides") or 1), "slide": int(r.get("slide") or slide), "linhas": linhas}
         try:
             salvar_corrida(c)
         except OSError as e:
@@ -799,6 +845,9 @@ def enviar_arte():
         id_ = ID_ATUAL
         if de_outra_corrida(request.form):
             return erro(MUDOU)
+        arte = str(request.form.get("arte") or "")
+        if achar_arte(ler_corrida(id_), arte) is None:
+            return erro(SEM_ARTE)
     p = pasta(id_)
     try:
         if ext == ".pptx":
@@ -809,7 +858,7 @@ def enviar_arte():
             try:
                 recebido = p / "arte-recebida.pptx"
                 f.save(recebido)
-                return importar_pptx(id_, recebido, 1, None)
+                return importar_pptx(id_, recebido, 1, None, arte=arte)
             finally:
                 lendo_pptx.release()
         if ext in IMAGENS:
@@ -820,7 +869,7 @@ def enviar_arte():
                         if inicio.startswith(IMAGENS[e]) and (e != ".webp" or inicio[8:12] == b"WEBP")), "")
             if not ext:
                 return erro("Esse arquivo não é uma imagem de verdade. Exporte de novo como PNG ou JPG.")
-            recebido = p / f"fundo.recebido{ext}"
+            recebido = p / f"{base_arte(arte)}.recebido{ext}"
             f.save(recebido)
             with trava:
                 if id_ != ID_ATUAL:
@@ -828,10 +877,13 @@ def enviar_arte():
                 c = ler_corrida(id_)
                 if c.get("preso"):
                     return erro(PRESO)
+                a = achar_arte(c, arte)
+                if a is None:
+                    return erro(SEM_ARTE)
                 salvar_corrida(c)  # se o corrida.json não grava, para aqui: a arte ainda não mudou
-                _guardar_anterior(p, c)
-                _trocar(recebido, p / f"fundo{ext}")
-                c["fundo"], c["pptx"] = f"fundo{ext}", None
+                _guardar_anterior(p, a, base_arte(arte))
+                _trocar(recebido, p / f"{base_arte(arte)}{ext}")
+                a["fundo"], a["pptx"] = f"{base_arte(arte)}{ext}", None
                 salvar_corrida(c)
                 return jsonify({"ok": True, "avisos": [], **estado(),
                                 "mensagem": "Imagem recebida. Confira na prévia se as caixas dos textos estão no lugar."})
@@ -850,7 +902,10 @@ def reler_arte():
         id_ = ID_ATUAL
         if de_outra_corrida(corpo):
             return erro(MUDOU)
-    original = pasta(id_) / "arte-original.pptx"
+        arte = str(corpo.get("arte") or "")
+        if achar_arte(ler_corrida(id_), arte) is None:
+            return erro(SEM_ARTE)
+    original = original_pptx(pasta(id_), arte)
     if not original.is_file():
         return erro("Envie o PowerPoint de novo.")
     bruto = corpo.get("atribuicoes") if isinstance(corpo.get("atribuicoes"), dict) else {}
@@ -858,9 +913,68 @@ def reler_arte():
     if not lendo_pptx.acquire(blocking=False):
         return erro(OCUPADO)
     try:
-        return importar_pptx(id_, original, int(_num(corpo.get("slide"), 1, 1, 999)), atribuicoes, manter=True, guardar=False)
+        return importar_pptx(id_, original, int(_num(corpo.get("slide"), 1, 1, 999)), atribuicoes, manter=True, guardar=False, arte=arte)
     finally:
         lendo_pptx.release()
+
+
+@app.route("/artes/nova", methods=["POST"])
+def rota_nova_arte():
+    """Mais uma arte para esta corrida. Começa igual à genérica; depois é só enviar o arquivo dela."""
+    corpo = corpo_json() or {}
+    nome = re.sub(r"\s+", " ", str(corpo.get("nome") or "")).strip()[:60]
+    if not nome:
+        return erro("Dê um nome para a arte.")
+    with trava:
+        if de_outra_corrida(corpo):
+            return erro(MUDOU)
+        c, p = ler_corrida(ID_ATUAL), pasta(ID_ATUAL)
+        if any(a["nome"].casefold() == nome.casefold() for a in c["artes"]):
+            return erro("Já existe uma arte com esse nome nesta corrida.")
+        if len(c["artes"]) >= MAX_ARTES:
+            return erro(f"Esta corrida já tem {MAX_ARTES} artes. Apague uma antes de criar outra.")
+        base = criar_id(nome)[:30].strip("-")
+        id_, n = base, 2
+        # Arte apagada deixa o arquivo na pasta: o número seguinte evita passar por cima dele.
+        while achar_arte(c, id_) or any(p.glob(f"arte-{id_}.*")):
+            id_, n = f"{base}-{n}", n + 1
+        nova = {"id": id_, "nome": nome, "lugar": corpo.get("lugar") if corpo.get("lugar") in LUGARES else "",
+                "fundo": "", "campos": c["campos"], "pptx": None}
+        try:
+            if c["fundo"]:
+                nova["fundo"] = f"arte-{id_}{Path(c['fundo']).suffix}"
+                shutil.copy2(p / c["fundo"], p / nova["fundo"])
+            if nova["lugar"]:  # cada colocação só tem uma arte no automático
+                for a in c["artes"]:
+                    if a["lugar"] == nova["lugar"]:
+                        a["lugar"] = ""
+            c["artes"].append(nova)
+            salvar_corrida(c)
+        except OSError as e:
+            return erro(f"Não consegui salvar nesta pasta: {e}")
+        return jsonify({"ok": True, "arte": id_, "mensagem": "Arte criada, igual à genérica. Agora envie o arquivo dela.", **estado()})
+
+
+@app.route("/artes/apagar", methods=["POST"])
+def rota_apagar_arte():
+    """Tira a arte da lista. O arquivo dela continua na pasta da corrida."""
+    corpo = corpo_json() or {}
+    with trava:
+        if de_outra_corrida(corpo):
+            return erro(MUDOU)
+        c = ler_corrida(ID_ATUAL)
+        arte = str(corpo.get("arte") or "")
+        if not arte or not achar_arte(c, arte):
+            return erro(SEM_ARTE)
+        c["artes"] = [a for a in c["artes"] if a["id"] != arte]
+        try:
+            salvar_corrida(c)
+            if DADOS["arte"] == arte:
+                DADOS["arte"] = ""
+                gravar_json(arq("dados_atleta.json"), DADOS)
+        except OSError as e:
+            return erro(f"Não consegui salvar nesta pasta: {e}")
+        return jsonify({"ok": True, "mensagem": "Arte tirada da lista. O arquivo dela continua na pasta da corrida.", **estado()})
 
 
 @app.route("/campos", methods=["POST"])
@@ -873,7 +987,10 @@ def salvar_campos():
         if corpo.get("corrida") not in (None, ID_ATUAL):
             return erro("A corrida em uso mudou em outra aba. Atualize esta tela (F5).")
         c = ler_corrida(ID_ATUAL)
-        c["campos"] = {k: limpar_campo(k, campos.get(k)) for k in CAMPOS}
+        a = achar_arte(c, str(corpo.get("arte") or ""))
+        if a is None:
+            return erro(SEM_ARTE)
+        a["campos"] = {k: limpar_campo(k, campos.get(k)) for k in CAMPOS}
         try:
             salvar_corrida(c)
         except OSError as e:
