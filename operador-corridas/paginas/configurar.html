@@ -41,13 +41,20 @@
       <label for="nomeArte">Nome que aparece no menu do operador</label>
       <input type="text" id="nomeArte" autocomplete="off" placeholder="Ex.: Pessoa à esquerda">
       <label for="lugarArte">No automático, usar para quem ficou em</label>
-      <select id="lugarArte"><option value="">Nenhuma colocação</option><option>1º</option><option>2º</option><option>3º</option><option>4º</option></select>
+      <select id="lugarArte"><option value="">Nenhuma colocação</option><option>1º</option><option>2º</option><option>3º</option><option>4º</option><option>5º</option><option value="geral">Foto geral (sem atleta, pelo botão)</option></select>
       <button id="criarArte" style="margin-top:12px">Adicionar</button>
     </details>
     <p class="nota">Envie o PowerPoint (.pptx) ou uma imagem (.png, .jpg). No PowerPoint, o sistema procura as linhas de nome, tempo e colocação e tira esses textos do fundo. A arte nova entra no painel na hora.</p>
     <div class="busca"><input type="file" id="arquivo" accept=".pptx,.png,.jpg,.jpeg,.webp" aria-label="Arquivo da arte"><button class="cheio" id="enviar">Enviar</button></div>
     <div id="statusArte" class="status" role="status" aria-live="polite" style="margin-top:12px"></div>
     <ul class="avisos" id="avisos"></ul>
+    <details id="escuroBox" style="margin-top:12px">
+      <summary>Versão escura desta arte (tema escuro)</summary>
+      <p class="nota" id="temEscuro" style="margin:8px 0"></p>
+      <p class="nota" style="margin:0 0 8px">Envie a mesma arte com fundo escuro, como imagem (.png ou .jpg), no mesmo tamanho. Os textos ficam no mesmo lugar. No operador, os botões Claro e Escuro trocam o tema na hora.</p>
+      <div class="busca"><input type="file" id="arquivoEscuro" accept=".png,.jpg,.jpeg,.webp" aria-label="Arquivo da versão escura"><button id="enviarEscuro">Enviar</button></div>
+      <button class="link" id="tirarEscuro" hidden style="margin-top:8px">Tirar a versão escura</button>
+    </details>
     <div id="pptx" hidden>
       <label for="slide" id="rotuloSlide">Slide usado</label>
       <select id="slide"></select>
@@ -60,9 +67,14 @@
   <section class="cartao" aria-labelledby="tCampos">
     <h2 id="tCampos">Ajustar os textos</h2>
     <div class="abas" role="group" aria-label="Qual texto ajustar">
-      <button data-campo="colocacao">Colocação</button><button data-campo="nome">Nome</button><button data-campo="tempo">Tempo</button>
+      <button data-campo="colocacao">Colocação</button><button data-campo="nome">Nome</button><button data-campo="tempo">Tempo</button><button data-campo="logo">Logo</button>
     </div>
     <label class="marcar"><input type="checkbox" data-p="ativo"> Mostrar no painel</label>
+    <div id="propsLogo" hidden>
+      <p class="nota" style="margin:8px 0">Logo móvel: uma imagem que fica por cima da arte. Arraste a caixa <b>Logo</b> na prévia para onde ninguém tapa (em cima, por exemplo) e puxe a bolinha para mudar o tamanho. Cada arte guarda o lugar dela.</p>
+      <p class="nota" id="temLogo" style="margin:0 0 8px"></p>
+      <div class="busca"><input type="file" id="arquivoLogo" accept=".png,.jpg,.jpeg,.webp" aria-label="Imagem da logo"><button id="enviarLogo">Enviar</button></div>
+    </div>
     <div id="props">
       <div class="par">
         <div><label for="pCor">Cor</label><input type="color" id="pCor" data-p="cor"></div>
@@ -92,9 +104,9 @@
 </div>
 
 <section class="cartao fixo" aria-label="Prévia">
-  <div class="titulo"><span class="rotulo">Como fica no painel</span><span class="selo" id="selo"></span></div>
+  <div class="titulo"><span class="rotulo">Como fica no painel</span><label class="marcar" id="rotuloVerEscuro" hidden style="margin:0"><input type="checkbox" id="verEscuro"> Ver no tema escuro</label><span class="selo" id="selo"></span></div>
   <div id="palco"><iframe class="tela" id="previa" src="/painel?previa=1" title="Prévia da arte" tabindex="-1"></iframe><div id="caixas"></div></div>
-  <p class="nota" style="margin:10px 0 0">Arraste cada caixa para o lugar do texto e puxe a bolinha do canto para mudar o tamanho. O texto diminui sozinho para caber na caixa. Com a caixa selecionada, as setas do teclado movem aos poucos.</p>
+  <p class="nota" style="margin:10px 0 0">Arraste cada caixa (dos textos e da logo) para o lugar e puxe a bolinha do canto para mudar o tamanho. O texto diminui sozinho para caber na caixa. Com a caixa selecionada, as setas do teclado movem aos poucos.</p>
   <div class="exemplos">
     <div><label for="exColocacao">Colocação</label><input type="text" id="exColocacao" value="1º" autocomplete="off"></div>
     <div><label for="exNome">Nome de exemplo</label><input type="text" id="exNome" value="Corredor Exemplo" autocomplete="off"></div>

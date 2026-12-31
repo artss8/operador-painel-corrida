@@ -3,7 +3,7 @@
 // Cada campo tem uma caixa (x, y, w, h em fração da arte); o texto diminui até caber nela.
 (() => {
 const NS = 'http://www.w3.org/2000/svg', H = 2000, PADRAO = 'Barlow Semi Condensed';
-const palco = document.getElementById('palco'), fundo = document.getElementById('fundo'), textos = document.getElementById('textos');
+const palco = document.getElementById('palco'), fundo = document.getElementById('fundo'), textos = document.getElementById('textos'), logo = document.getElementById('logo');
 const parametros = new URLSearchParams(location.search), previa = parametros.get('previa') === '1';
 const lapis = document.createElement('canvas').getContext('2d');
 const fontesProntas = new Set();
@@ -80,8 +80,19 @@ function desenharCampo(c, valor) {
   });
 }
 
+// Logo móvel: a imagem é da corrida (modelo.logo) e a caixa é de cada arte (campos.logo).
+function desenharLogo() {
+  const l = modelo && modelo.campos && modelo.campos.logo, tem = !!(l && l.ativo && modelo.logo);
+  logo.style.display = tem ? '' : 'none';
+  if (!tem) return;
+  if (logo.getAttribute('href') !== modelo.logo) logo.setAttribute('href', modelo.logo);
+  logo.setAttribute('x', l.x * W); logo.setAttribute('y', l.y * H);
+  logo.setAttribute('width', l.w * W); logo.setAttribute('height', l.h * H);
+}
+
 function desenhar() {
   textos.replaceChildren();
+  desenharLogo();
   if (!modelo || !modelo.campos) return;
   for (const k of ['colocacao', 'nome', 'tempo']) desenharCampo(modelo.campos[k], dados[k]);
 }
@@ -126,18 +137,20 @@ async function buscarModelo() {
     if (c && c.campos) {
       corrida = c; arteAtual = null;
       // Deixa as outras artes já carregadas, para a troca ser na hora.
-      guardadas = [c, ...(c.artes || [])].filter(a => a.fundo).map(a => { const i = new Image(); i.src = a.fundo; return i; });
+      guardadas = [c.logo, ...[c, ...(c.artes || [])].flatMap(a => [a.fundo, a.fundo_escuro])].filter(Boolean).map(u => { const i = new Image(); i.src = u; return i; });
       if (previa) await definirModelo(c);
     }
   } catch (e) {}
   buscando = false;
 }
 
-// Arte escolhida pelo operador; se ela não existir mais, vale a genérica.
-async function usarArte(id) {
-  if (!corrida || arteAtual === (id || '')) return;
-  arteAtual = id || '';
-  await definirModelo((corrida.artes || []).find(a => a.id === arteAtual) || corrida);
+// Arte e tema escolhidos pelo operador. Arte que não existe mais: vale a genérica. Arte sem versão escura: aparece a clara.
+async function usarArte(id, tema) {
+  const chave = (id || '') + '|' + (tema || '');
+  if (!corrida || arteAtual === chave) return;
+  arteAtual = chave;
+  const a = (corrida.artes || []).find(x => x.id === id) || corrida;
+  await definirModelo({ ...a, fundo: tema === 'escuro' && a.fundo_escuro ? a.fundo_escuro : a.fundo, logo: corrida.logo });
 }
 
 function limpo(v, vazio) { v = String(v || '').trim(); return v === vazio ? '' : v; }
@@ -153,7 +166,7 @@ async function ciclo() {
     const d = await resp.json();
     // A arte ou os campos mudaram (ou trocaram de corrida): recarrega antes de mostrar.
     if (!corrida || d.versao !== corrida.versao || d.corrida !== corrida.id) await buscarModelo();
-    await usarArte(d.arte);
+    await usarArte(d.arte, d.tema);
     mostrar(d);
   } catch (e) {}
   setTimeout(ciclo, 500);

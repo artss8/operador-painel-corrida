@@ -35,12 +35,20 @@ function arteEscolhida() {
   const lugar = lerLugar(), a = lugar && artes().find(x => x.lugar === lugar);
   return a ? a.id : '';
 }
+// Foto geral: arte sem atleta (logo e patrocínios), com botão próprio. Não entra no menu de artes.
+const arteGeral = () => artes().find(a => a.lugar === 'geral');
+// Tema que está no painel: '' (claro) ou 'escuro'. Muda na hora, sem precisar mandar o atleta de novo.
+let tema = '';
+// De quem são o nome, o tempo e a colocação que ficaram na tela depois que o painel foi esvaziado pela foto geral.
+let donoDaTela = '';
+const temEscuro = () => !!estado && [estado.corrida, ...artes()].some(a => a.fundo_escuro);
+const comTema = a => ({ ...a, fundo: tema === 'escuro' && a.fundo_escuro ? a.fundo_escuro : a.fundo, logo: estado.corrida.logo });
 function nomeArte(id) { const a = artes().find(x => x.id === id); return a ? a.nome : 'Genérica'; }
 // A arte escolhida tem esse campo? (nem toda arte tem colocação, por exemplo)
 function tem(k, arte = arteEscolhida()) { return !!(estado && arteDe(arte).campos[k].ativo); }
 // No automático, os botões de colocação ficam enquanto alguma arte tiver colocação: são eles que escolhem a arte.
 function mostraCampo(k) { return $('arte').value === 'auto' && k === 'colocacao' ? !!estado && [estado.corrida, ...artes()].some(a => a.campos[k].ativo) : tem(k); }
-function porLugar(v) { (lugares.find(r => r.value === v) || lugares[4]).checked = true; }
+function porLugar(v) { (lugares.find(r => r.value === v) || lugares[lugares.length - 1]).checked = true; }
 // Painéis antigos guardavam "NOME:" e "TEMPO:" quando estavam limpos.
 function arrumar(d) {
   const t = v => String(v || '').trim(), arte = artes().some(a => a.id === d.arte) ? d.arte : '';
@@ -57,8 +65,12 @@ function atualizarTela() {
   $('previa').contentWindow.postMessage({ previa: r }, location.origin);
   if (caiu) { s.textContent = 'Sem conexão com o operador'; s.className = 'selo erro'; return; }
   if (!noPainel) return;
-  const na = noPainel.arte;
-  $('agoraTexto').textContent = (vazio(noPainel) ? 'Só a arte, sem atleta.' : [noPainel.colocacao, tem('nome', na) ? noPainel.nome || 'sem nome' : 'nome desligado na arte', tem('tempo', na) ? noPainel.tempo || 'sem tempo' : ''].filter(Boolean).join(' · ')) + (artes().length ? ' · Arte: ' + nomeArte(na) : '');
+  const na = noPainel.arte, geral = arteGeral();
+  $('grupoTema').hidden = !temEscuro();
+  document.querySelectorAll('#grupoTema button').forEach(b => b.setAttribute('aria-pressed', b.dataset.tema === tema));
+  $('geral').hidden = !geral;
+  $('agoraTexto').textContent = (vazio(noPainel) ? 'Só a arte, sem atleta.' : [noPainel.colocacao, tem('nome', na) ? noPainel.nome || 'sem nome' : 'nome desligado na arte', tem('tempo', na) ? noPainel.tempo || 'sem tempo' : ''].filter(Boolean).join(' · ')) + (artes().length ? ' · Arte: ' + nomeArte(na) : '') + (tema && temEscuro() ? ' · Tema escuro' : '');
+  if (vazio(r) && vazio(noPainel) && geral && na === geral.id) { s.textContent = 'Foto geral no painel'; s.className = 'selo bom'; return; }
   if (vazio(r) && vazio(noPainel) && r.arte === noPainel.arte) { s.textContent = 'Painel sem atleta'; s.className = 'selo'; return; }
   const igual = JSON.stringify(r) === JSON.stringify(noPainel);
   s.textContent = igual ? 'Já está no painel' : 'Ainda não foi para o painel';
@@ -76,21 +88,24 @@ function acertarArte() {
   $('grupoColocacao').hidden = !agora.colocacao;
   $('grupoTempo').hidden = !agora.tempo;
   $('dados').classList.toggle('semTempo', !agora.tempo);
-  const id = arteEscolhida();
+  const id = arteEscolhida(), chave = id + '|' + tema;
   $('semArte').hidden = !!arteDe(id).fundo;
-  if (artePrevia !== id) { artePrevia = id; enviarArtePrevia(); }
+  if (artePrevia !== chave) { artePrevia = chave; enviarArtePrevia(); }
 }
-function enviarArtePrevia() { if (estado) $('previa').contentWindow.postMessage({ modelo: arteDe(arteEscolhida()) }, location.origin); }
+function enviarArtePrevia() { if (estado) $('previa').contentWindow.postMessage({ modelo: comTema(arteDe(arteEscolhida())) }, location.origin); }
 
 // Menu de artes. A escolha fica guardada neste navegador, separada por corrida.
 function montarMenuArtes() {
-  const c = estado.corrida, extras = artes();
-  let v = ''; try { v = localStorage.getItem('arte-' + c.id) || ''; } catch (e) {}
+  const c = estado.corrida, extras = artes().filter(a => a.lugar !== 'geral'), auto = extras.some(a => a.lugar);
+  let v = null; try { v = localStorage.getItem('arte-' + c.id); } catch (e) {}
   const op = [new Option('Genérica', ''), ...extras.map(a => new Option(a.nome, a.id))];
-  if (extras.some(a => a.lugar)) op.push(new Option('Automática: muda com a colocação', 'auto'));
+  if (auto) op.push(new Option('Automática: muda com a colocação', 'auto'));
   $('arte').replaceChildren(...op);
-  $('arte').value = op.some(x => x.value === v) ? v : '';
-  $('grupoArte').hidden = !extras.length;
+  // Sem escolha guardada, vale a automática: o operador marca a colocação e a arte certa vem junto.
+  $('arte').value = op.some(x => x.value === v) ? v : auto ? 'auto' : '';
+  // A linha da arte tem o menu (quando há mais de uma arte) e o botão da foto geral (quando a corrida tem essa arte).
+  $('grupoArte').hidden = !extras.length && !arteGeral();
+  $('arte').hidden = $('rotuloArte').hidden = !extras.length;
 }
 
 function aplicarEstado(e) {
@@ -110,7 +125,7 @@ function aplicarEstado(e) {
 function limparFormulario() {
   liberarBusca();
   $('codigo').value = $('nome').value = $('tempo').value = ultimoCodigo = '';
-  soltarMao(); tempoDoSite = lugarMexido = false;
+  soltarMao(); tempoDoSite = lugarMexido = false; donoDaTela = '';
   porLugar('');
   $('trecho').textContent = 'Nada ainda.';
 }
@@ -164,15 +179,16 @@ async function mandar() {
   if (codigo && codigo !== ultimoCodigo && (!naMao() || (r.nome && !nomeNaMao) || (r.tempo && !tempoNaMao) || (r.colocacao && !lugarMexido))) { status('O número de peito mudou. Aperte Enter para buscar antes de mandar.', 'erro'); $('codigo').focus(); return; }
   if ($('mandar').disabled) return;
   // Atleta digitado sem número: se só o nome mudou, o tempo e a colocação ainda são de quem está no painel.
-  if (!codigo && noPainel && noPainel.nome && r.nome && r.nome !== noPainel.nome) {
+  const dono = (noPainel && noPainel.nome) || donoDaTela;
+  if (!codigo && dono && r.nome && r.nome !== dono) {
     const velho = [r.tempo && !tempoNaMao && 'o tempo ' + r.tempo, r.colocacao && !lugarMexido && 'a colocação ' + r.colocacao].filter(Boolean);
-    if (velho.length && !confirm('Atenção: ' + velho.join(' e ') + ' ainda ' + (velho.length > 1 ? 'são' : 'é') + ' de ' + noPainel.nome + '. Mandar assim mesmo para ' + r.nome + '?')) { status('Não foi para o painel. Confira o tempo e a colocação.', 'atencao'); return; }
+    if (velho.length && !confirm('Atenção: ' + velho.join(' e ') + ' ainda ' + (velho.length > 1 ? 'são' : 'é') + ' de ' + dono + '. Mandar assim mesmo para ' + r.nome + '?')) { status('Não foi para o painel. Confira o tempo e a colocação.', 'atencao'); return; }
   }
   $('mandar').disabled = true; status('Mandando para o painel...');
   try {
     const d = await pedir('/atualizar', { codigo, ...r }, 5000);
     noPainel = arrumar(d.dados);
-    ultimoCodigo = codigo; soltarMao(); lugarMexido = false;
+    ultimoCodigo = codigo; soltarMao(); lugarMexido = false; donoDaTela = r.nome;
     const falta = [!r.nome && 'nome', tem('tempo') && !r.tempo && 'tempo', tem('colocacao') && !r.colocacao && 'colocação'].filter(Boolean);
     if (d.aviso) status(d.aviso, 'atencao');
     else if (soArte) status('Arte trocada no painel, sem atleta.', 'bom');
@@ -185,6 +201,30 @@ async function mandar() {
     else { caiu = true; status(SEM_CONEXAO + ' Confira em "No painel agora" se o atleta chegou a ir.', 'erro'); }
   }
   $('mandar').disabled = false;
+  atualizarTela();
+}
+
+// Foto geral: tira o atleta do painel e põe a arte só com a logo e os patrocínios. O que está digitado continua na tela.
+async function fotoGeral() {
+  const a = arteGeral();
+  if (!a) return;
+  try {
+    noPainel = arrumar((await pedir('/atualizar', { codigo: '', colocacao: '', nome: '', tempo: '', arte: a.id }, 5000)).dados);
+    status('Foto geral no painel: só a logo e os patrocínios.', 'bom');
+    // Pronto para o próximo número; sem isso o teclado ficaria no botão e o Ctrl+Enter mandaria o atleta anterior.
+    $('codigo').focus(); $('codigo').select();
+  } catch (e) { status(falha(e), 'erro'); }
+  atualizarTela();
+}
+
+async function trocarTema(novo) {
+  if (novo === tema || !estado) return;
+  try {
+    const d = await pedir('/tema', { tema: novo, corrida: estado.corrida.id }, 5000);
+    if (!d.ok) { status(d.mensagem, 'erro'); return; }
+    tema = d.dados.tema === 'escuro' ? 'escuro' : '';
+    status(d.aviso || (tema ? 'Tema escuro no painel.' : 'Tema claro no painel.'), d.aviso ? 'atencao' : 'bom');
+  } catch (e) { status(falha(e), 'erro'); }
   atualizarTela();
 }
 
@@ -217,6 +257,8 @@ $('buscar').onclick = () => buscar(false);
 $('rebuscar').onclick = () => buscar(true);
 $('mandar').onclick = mandar;
 $('limpar').onclick = limpar;
+$('geral').onclick = fotoGeral;
+document.querySelectorAll('#grupoTema button').forEach(b => b.onclick = () => trocarTema(b.dataset.tema));
 $('abrirSite').onclick = () => estado && estado.corrida.link ? window.open(estado.corrida.link, '_blank', 'noopener') : status('Ainda não tem link de resultado. Clique em Colocar link, no topo da tela.', 'atencao');
 $('zerar').onclick = async () => {
   if (!confirm('Zerar a contagem de buscas desta corrida?')) return;
@@ -278,15 +320,18 @@ async function acompanhar() {
     const d = await pedir('/dados.json?c=' + Date.now(), undefined, 4000), primeira = !noPainel;
     // Trocaram a arte, os campos ou a corrida (aqui ou na tela de configurar).
     if (!estado || d.corrida !== estado.corrida.id || d.versao !== estado.corrida.versao) {
+      const novo = await pedir('/estado.json?c=' + Date.now(), undefined, 4000);
+      // Lido só agora, depois da espera: se o link foi trocado nesta mesma tela enquanto isso, não é "outra tela".
       const outra = estado && d.corrida !== estado.corrida.id, linkAntes = estado && estado.corrida.link;
-      aplicarEstado(await pedir('/estado.json?c=' + Date.now(), undefined, 4000));
+      aplicarEstado(novo);
       if (outra) { limparFormulario(); status('A corrida em uso agora é ' + estado.corrida.nome + '.', 'atencao'); }
       // O link foi trocado em outra aba: o atleta na tela era do link anterior.
       else if (linkAntes !== null && linkAntes !== estado.corrida.link) { limparFormulario(); status('O link do resultado foi trocado em outra tela.', 'atencao'); }
     }
     noPainel = arrumar(d); caiu = false;
+    tema = d.tema === 'escuro' ? 'escuro' : '';
     // Ao abrir ou dar F5, começa com quem já está no painel.
-    if (primeira && noPainel.arte && $('arte').value !== 'auto') $('arte').value = noPainel.arte;
+    if (primeira && noPainel.arte && $('arte').value !== 'auto' && [...$('arte').options].some(x => x.value === noPainel.arte)) $('arte').value = noPainel.arte;
     if (primeira && !vazio(noPainel) && !$('codigo').value && !$('nome').value && !$('tempo').value) {
       $('codigo').value = ultimoCodigo = d.codigo || '';
       $('nome').value = noPainel.nome; $('tempo').value = noPainel.tempo; porLugar(noPainel.colocacao);

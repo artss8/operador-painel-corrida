@@ -11,11 +11,12 @@ html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
 </style>
 </head>
 <body>
-<!-- A arte (fundo) vem da corrida em uso; aqui entram só colocação, nome e tempo.
+<!-- A arte (fundo) vem da corrida em uso; aqui entram colocação, nome, tempo e a logo móvel.
      /painel?encher=1 estica até ocupar a tela toda (para processador de LED que espreme 16:9 em 3x2).
      /painel?previa=1 é a prévia dentro das telas do operador: mostra o que elas mandam, não o que está no ar. -->
 <svg id="palco" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" viewBox="0 0 3556 2000">
   <image id="fundo" x="0" y="0" height="2000"/>
+  <image id="logo" preserveAspectRatio="xMidYMid meet" style="display:none"/>
   <g id="textos"></g>
 </svg>
 <script src="/static/painel.js"></script>

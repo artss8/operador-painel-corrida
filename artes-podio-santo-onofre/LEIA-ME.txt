@@ -1,0 +1,17 @@
+ARTES DO PÓDIO - 46ª CORRIDA DE SANTO ONOFRE (painel de LED 3 x 2 m)
+
+claro\ e escuro\     as artes prontas, com atleta de exemplo (PNG 3840 x 2560)
+   1-lugar-pessoa-no-meio            é a genérica: serve para qualquer colocação
+   2-lugar-pessoa-a-direita          3-lugar-pessoa-a-esquerda
+   4-lugar-pessoa-na-ponta-direita   5-lugar-pessoa-na-ponta-esquerda
+   foto-geral                        logo da corrida e patrocínios, sem atleta
+pdf\                 as mesmas artes em PDF (claro e escuro)
+tv-16x9\             as mesmas artes no formato de TV ou projetor
+para-o-operador\     os fundos sem nome nem tempo, e a logo da Clutch solta (logo móvel). O operador de corridas
+                     já vem com eles; só servem se precisar enviar de novo em Configurar.
+
+O espaço livre de cada arte foi medido nas fotos do pódio na frente do painel: visto de frente, os
+degraus são 5 | 3 | 1 | 2 | 4. No 4º e no 5º a pessoa fica na ponta, quase fora do painel.
+
+Para mudar nomes de exemplo, patrocinadores ou tema: abra o editor-podio.html (pasta de cima) no
+navegador. Lá tem "Tema" (claro ou escuro) e "Lugar da pessoa".

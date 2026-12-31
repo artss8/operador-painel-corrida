@@ -37,7 +37,7 @@ button:disabled { opacity: .55; cursor: wait; }
 .status.atencao, .selo.atencao { background: #382d09; color: #ffd965; }
 .status.erro, .selo.erro { background: #401618; color: #ffa8a1; }
 fieldset { border: 0; margin: 0 0 14px; padding: 0; min-width: 0; }
-.lugares { display: grid; grid-template-columns: repeat(4, 1fr) 1.3fr; gap: 8px; }
+.lugares { display: grid; grid-template-columns: repeat(5, 1fr) 1.3fr; gap: 8px; }
 .lugares label { margin: 0; position: relative; cursor: pointer; }
 .lugares input { position: absolute; inset: 0; opacity: 0; margin: 0; width: 100%; height: 100%; cursor: pointer; }
 .lugares span { display: flex; align-items: center; justify-content: center; height: 50px; border: 2px solid var(--campo); border-radius: 7px; font: 900 25px/1 "Barlow Semi Condensed", Arial, sans-serif; color: var(--branco); }
@@ -47,10 +47,19 @@ fieldset { border: 0; margin: 0 0 14px; padding: 0; min-width: 0; }
 .lugares input:focus-visible + span { outline: 3px solid var(--azul); outline-offset: 2px; }
 .dados { display: grid; grid-template-columns: 1fr 140px; gap: 12px; margin-bottom: 16px; }
 .dados.semTempo { grid-template-columns: 1fr; }
-#grupoArte { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; margin-bottom: 14px; }
+#grupoArte { display: flex; gap: 12px; align-items: center; margin-bottom: 14px; }
+#grupoArte select { flex: 1; min-width: 0; }
+#grupoArte button { padding: 6px 14px; font-size: 15px; white-space: nowrap; flex: none; margin-left: auto; }
 #grupoArte label { margin: 0; }
 #grupoArte select { font-size: 16px; padding: 6px 10px; }
 .enviar { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+/* Tema do painel: dois botões juntos; o que está valendo fica branco. */
+.tema { display: inline-flex; align-items: center; margin-left: auto; }
+.tema span { font-size: 13px; color: var(--suave); margin-right: 8px; }
+.tema button { padding: 3px 12px; font-size: 14px; border-radius: 0; border-width: 2px; }
+.tema button:first-child { border-radius: 7px 0 0 7px; border-right-width: 0; }
+.tema button:last-child { border-radius: 0 7px 7px 0; }
+.tema button[aria-pressed=true] { background: var(--branco); border-color: var(--branco); color: #000; }
 #mandar { font-size: 20px; padding: 15px; background: var(--branco); border-color: var(--branco); color: #000; box-shadow: 0 4px 0 var(--azul); }
 #mandar:hover { background: #cdcdd4; border-color: #cdcdd4; }
 .perigo { border-color: #d9534a; color: #ffa29b; }
@@ -89,7 +98,7 @@ input[type=color] { width: 100%; height: 38px; padding: 2px; border: 1.5px solid
 input[type=range] { width: 100%; accent-color: var(--azul); }
 .marcar { display: flex; align-items: center; gap: 8px; font-weight: 400; cursor: pointer; }
 .marcar input { width: 18px; height: 18px; accent-color: var(--azul); flex: none; }
-.abas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 4px; }
+.abas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 4px; }
 .abas button[aria-pressed=true] { background: var(--branco); color: #000; }
 .abas button.desligado { border-style: dashed; color: var(--suave); }
 .par { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
@@ -116,7 +125,7 @@ ul.avisos { margin: 8px 0 0; padding-left: 18px; font-size: 14px; color: #ffd965
 ul.avisos:empty { display: none; }
 
 /* O operador fica em duas colunas mesmo com o navegador em meia tela, para a prévia não sair de vista. */
-@media (max-width: 1100px) { main { padding: 12px; gap: 12px; } .agora { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1100px) { #rotuloArte { display: none; } main { padding: 12px; gap: 12px; } .agora { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 960px) { main.config { grid-template-columns: minmax(0, 1fr); } #palco { max-width: none; } .fixo { position: static; } }
 @media (max-width: 600px) { main { grid-template-columns: minmax(0, 1fr); } #caixaPrevia { max-width: none; } }
 @media (max-width: 520px) { header { padding: 8px 14px; } .dados, .enviar, .agora { grid-template-columns: minmax(0, 1fr); } .lugares { gap: 6px; } .exemplos { grid-template-columns: 1fr 1fr; } }

@@ -1,6 +1,7 @@
 // Tela de configurar: corrida em uso, link, arte do painel e onde fica cada texto.
 const $ = id => document.getElementById(id);
-const NOMES = { colocacao: 'Colocação', nome: 'Nome', tempo: 'Tempo' }, ORDEM = ['colocacao', 'nome', 'tempo'];
+// logo: a caixa da logo móvel. Tem só posição e tamanho; a imagem é uma por corrida.
+const NOMES = { colocacao: 'Colocação', nome: 'Nome', tempo: 'Tempo', logo: 'Logo' }, ORDEM = ['colocacao', 'nome', 'tempo', 'logo'];
 const SEM_CONEXAO = 'O operador não respondeu. Veja se a janela preta do operador continua aberta.';
 const EXEMPLOS = ['Corredor Exemplo', 'Maximiliano Vasconcelos', 'Ana Luz'];
 let estado = null, campos = null, sel = 'nome', sujo = false;
@@ -27,7 +28,8 @@ const lim = (v, a, b) => Math.min(b, Math.max(a, v));
 function exemplo() { return { colocacao: $('exColocacao').value, nome: $('exNome').value, tempo: $('exTempo').value }; }
 function enviarPrevia() {
   if (!estado) return;
-  $('previa').contentWindow.postMessage({ modelo: { ...arte(), campos }, previa: exemplo() }, location.origin);
+  const a = arte(), escuro = $('verEscuro').checked && a.fundo_escuro;
+  $('previa').contentWindow.postMessage({ modelo: { ...a, campos, fundo: escuro || a.fundo, logo: estado.corrida.logo }, previa: exemplo() }, location.origin);
   $('selo').textContent = sujo ? 'Ajustes ainda não salvos' : '';
   $('selo').className = 'selo ' + (sujo ? 'atencao' : '');
 }
@@ -41,9 +43,10 @@ function aplicar(e, manter) {
   if (outra) { manter = false; arteSel = ''; }
   if (!(c.artes || []).some(a => a.id === arteSel)) { if (arteSel) manter = false; arteSel = ''; }
   if (!manter || !campos) { campos = structuredClone(arte().campos); sujo = false; }
-  $('arte').replaceChildren(new Option('Genérica', ''), ...(c.artes || []).map(a => new Option(a.nome + (a.lugar ? ' (automática no ' + a.lugar + ')' : ''), a.id)));
+  $('arte').replaceChildren(new Option('Genérica', ''), ...(c.artes || []).map(a => new Option(a.nome + (a.lugar === 'geral' ? ' (botão Foto geral)' : a.lugar ? ' (automática no ' + a.lugar + ')' : ''), a.id)));
   $('arte').value = arteSel;
   $('apagarArte').hidden = !arteSel;
+  mostrarEscuro();
   document.title = 'Configurar - ' + c.nome;
   $('corrida').replaceChildren(...e.corridas.map(x => new Option(x.nome, x.id, false, x.id === c.id)));
   // Nome e link digitados e ainda não salvos continuam na tela.
@@ -124,6 +127,7 @@ function mostrarCampo() {
   });
   document.querySelectorAll('[data-p]').forEach(el => {
     const p = el.dataset.p;
+    if (sel === 'logo' && p !== 'ativo') return; // a logo não tem fonte nem cor
     if (el.type === 'checkbox') el.checked = !!c[p];
     else if (p === 'tamanho') el.value = c.tamanho * 100;
     else if (p === 'escalaExtra') el.value = Math.min(100, c.escalaExtra * 100);
@@ -131,7 +135,9 @@ function mostrarCampo() {
     else if (p === 'peso') el.value = c.peso >= 800 ? 900 : c.peso >= 600 ? 700 : 400;
     else el.value = c[p];
   });
-  $('props').hidden = !c.ativo;
+  $('props').hidden = !c.ativo || sel === 'logo';
+  $('propsLogo').hidden = sel !== 'logo';
+  $('temLogo').textContent = estado.corrida.logo ? 'Esta corrida já tem logo. Para trocar a imagem, envie outra.' : 'Esta corrida ainda não tem logo: envie a imagem.';
   $('grupoLinhas').hidden = sel !== 'nome';
   conferirFonte();
 }
@@ -157,6 +163,35 @@ $('desfazer').onclick = async () => {
   try { aplicar(await pedir('/estado.json?c=' + Date.now())); aviso('statusCampos', 'Voltou para o que estava salvo.'); }
   catch (e) { aviso('statusCampos', falha(e), 'erro'); }
 };
+
+// ---------------- versão escura e logo móvel
+function mostrarEscuro() {
+  const tem = !!arte().fundo_escuro;
+  $('temEscuro').textContent = tem ? 'Esta arte já tem versão escura.' : 'Esta arte ainda não tem versão escura: no tema escuro ela aparece como no claro.';
+  $('tirarEscuro').hidden = !tem;
+  $('rotuloVerEscuro').hidden = !tem;
+  if (!tem) $('verEscuro').checked = false;
+}
+$('verEscuro').onchange = enviarPrevia;
+async function enviarImagem(idArquivo, url, extras, texto, botao) {
+  const f = $(idArquivo).files[0];
+  if (!f) return aviso('statusArte', 'Escolha o arquivo primeiro.', 'atencao');
+  if (botao.disabled) return;
+  botao.disabled = true; // um segundo clique durante a conferência não envia de novo
+  try { (await createImageBitmap(f)).close(); }
+  catch (e) { return aviso('statusArte', 'Esse arquivo não abre como imagem. Use PNG ou JPG.', 'erro'); }
+  finally { botao.disabled = false; }
+  const corpo = new FormData();
+  corpo.append('arquivo', f); corpo.append('corrida', estado.corrida.id); corpo.append('arte', arteSel);
+  for (const [k, v] of Object.entries(extras)) corpo.append(k, v);
+  await enviarArte(url, { method: 'POST', headers: { 'X-Operador': '1' }, body: corpo }, texto);
+  $(idArquivo).value = '';
+}
+$('enviarEscuro').onclick = () => enviarImagem('arquivoEscuro', '/arte', { tema: 'escuro' }, 'Enviando a versão escura...', $('enviarEscuro'));
+$('tirarEscuro').onclick = () => {
+  if (confirm('Tirar a versão escura desta arte? No tema escuro ela passa a aparecer como no claro.')) enviarArte('/arte/escuro/tirar', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Operador': '1' }, body: JSON.stringify({ corrida: estado.corrida.id, arte: arteSel }) }, 'Tirando a versão escura...');
+};
+$('enviarLogo').onclick = async () => { await enviarImagem('arquivoLogo', '/logo', {}, 'Enviando a logo...', $('enviarLogo')); if (estado.corrida.logo) selecionar('logo'); };
 
 // ---------------- arte
 function mostrarPptx() {
@@ -186,7 +221,7 @@ function respostaArte(d) {
   aviso('statusArte', d.mensagem, d.tipo || 'bom');
 }
 function ocupado(sim, texto) {
-  ['enviar', 'aplicarLinhas', 'slide'].forEach(id => $(id).disabled = sim);
+  ['enviar', 'aplicarLinhas', 'slide', 'enviarEscuro', 'enviarLogo'].forEach(id => $(id).disabled = sim);
   document.querySelector('main').inert = sim; // nada muda na tela enquanto a arte é lida
   if (sim) { aviso('statusArte', texto); $('avisos').replaceChildren(); }
 }
