@@ -45,6 +45,25 @@ e clique em "Mandar para o painel" (ou Ctrl+Enter). Nada vai para o painel antes
 - No topo aparecem a corrida em uso e de qual prova a busca está vindo: confira antes de começar.
 
 
+LINKS DE RESULTADO QUE O SISTEMA ENTENDE
+Cole o link em "Trocar link" (ou "Colocar link"), no topo do operador. Ele testa na hora e diz o que achou.
+- RaceTag (resultados.racetag.com.br/<cronometrista>/#/<prova>): é o resultado ao vivo do cronometrista.
+  Tem todos os inscritos antes da largada e o tempo entra quando o atleta chega. É o melhor.
+- RaceTag sem a prova no link (resultados.racetag.com.br/clutchesportes/): serve quando a prova
+  ainda não tem link próprio. O sistema procura sozinho, na lista do cronometrista, a prova de hoje
+  com o nome da corrida em uso. Enquanto ela não aparece, a busca avisa; quando aparece, passa a
+  funcionar sem trocar nada.
+- Open Results (openresults.run/evento/<prova>/): copia do cronometrista. Baixa a prova inteira.
+  Antes de publicarem, avisa "ainda não publicou". O endereço da prova pode mudar quando o
+  resultado entra: se isso acontecer, o sistema pede para copiar o link de novo.
+- GoTrilha (gotrilha.com.br/resultados/<prova>): copia do cronometrista e costuma demorar horas.
+  Não tem a lista inteira: cada busca pergunta ao site por aquele número.
+- ChipTiming (...chiptiming.com.br/resultados/<ano>/<prova>): lista inteira, como sempre.
+- Outros sites: o sistema tenta ler a tabela da página pelo navegador.
+Open Results e GoTrilha são cópias: se o cronometrista ainda não soltou o resultado, eles também
+não têm. Sem resultado em lugar nenhum, digite nome e tempo na mão: o painel funciona igual.
+
+
 VÁRIAS ARTES NA MESMA CORRIDA
 Uma corrida pode ter mais de uma arte. A Santo Onofre vem com seis, cada uma com o espaço livre
 onde a pessoa fica no pódio (visto de frente, os degraus são 5 | 3 | 1 | 2 | 4):

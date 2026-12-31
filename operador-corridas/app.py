@@ -290,6 +290,7 @@ def usar_corrida(id_: str, abrindo: bool = False) -> None:
         ID_ATUAL = id_
         VERSAO = c["versao"]
         busca.RESULTADO_URL = c["link"]
+        busca.NOME_CORRIDA = c["nome"]
         salvos = ler_json(arq("dados_atleta.json"), {})
         DADOS = dict(DADOS_VAZIOS)
         if isinstance(salvos, dict):
@@ -393,7 +394,11 @@ def descrever_fonte() -> str:
         return ""
     chip, race = busca._chiptiming_config(), busca._racetag_config()
     if race:
-        return race["link"].replace("-", " ").capitalize() + " (RaceTag)"
+        # Link da página geral do cronometrista: a prova é achada pelo nome da corrida ou pela data de hoje.
+        return (race["link"].replace("-", " ").capitalize() or "Prova achada pelo nome ou pela data") + " (RaceTag)"
+    for cfg, site in ((busca._openresults_config(), "Open Results"), (busca._gotrilha_config(), "GoTrilha")):
+        if cfg:
+            return f"{cfg['slug'].replace('-', ' ').capitalize()} ({site})"
     if chip:
         return f"{chip['slug'].replace('-', ' ').capitalize()} {chip['ano']} (ChipTiming)"
     # Outros sites: além do endereço, mostra o pedaço do link que identifica a prova
@@ -583,7 +588,7 @@ def buscar():
 
     # Não está guardado: baixa o resultado completo do site e guarda quem já tem tempo.
     try:
-        download = busca.baixar_todos_atletas()
+        download = busca.baixar_para(codigo, forcar)
     except Exception as e:  # a tela nunca fica sem resposta
         download = {"ok": False, "mensagem": f"Erro na busca automática: {e}"}
     if not download.get("ok"):
@@ -594,6 +599,18 @@ def buscar():
         if (ID_ATUAL, busca.RESULTADO_URL) != da_busca:
             return jsonify({"ok": False, "mensagem": "A corrida ou o link mudou durante a busca. Busque de novo.", **vazio, "total_buscas": total_buscas})
         cache = carregar_cache_atletas()
+        # Link da página geral do cronometrista: a prova escolhida pode mudar sem o link mudar (a prova
+        # certa entra na lista). O que estava guardado era da outra corrida e não vale mais.
+        prova = str(download.get("prova") or "")
+        if prova:
+            guardada = ler_json(arq("prova_do_cache.json"), None)
+            if guardada not in (None, prova):
+                cache = {}
+            if guardada != prova:
+                try:
+                    gravar_json(arq("prova_do_cache.json"), prova)
+                except OSError:
+                    pass
         if forcar:
             # "Atualizar tempo": se o site tirou o tempo ou o atleta, o guardado não vale mais.
             cache.pop(codigo, None)
@@ -620,7 +637,8 @@ def buscar():
         })
     return jsonify({
         "ok": False,
-        "mensagem": "Código ainda não consta no resultado (atleta pode estar correndo ainda, ou código incorreto).",
+        # Site que ainda não publicou a prova diz isso, em vez de parecer número errado.
+        "mensagem": download.get("sem_resultado") or "Código ainda não consta no resultado (atleta pode estar correndo ainda, ou código incorreto).",
         **vazio, "total_buscas": total_buscas,
     })
 
@@ -765,6 +783,7 @@ def rota_nome_corrida():
             salvar_corrida(c)
         except OSError as e:
             return erro(f"Não consegui salvar nesta pasta: {e}")
+        busca.NOME_CORRIDA = nome
         return jsonify({"ok": True, "mensagem": "Nome salvo.", **estado()})
 
 
